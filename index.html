@@ -74,19 +74,19 @@
     Until then, tapping the globe or the Shake button works just the same.</p>
   </section>
 
-  <div id="stage"><canvas id="globe" aria-label="Virtual snow globe. Tap or shake repeatedly to stir up more snow."></canvas></div>
+  <div id="stage"><canvas id="globe" aria-label="Virtual snow globe with the Van Ek family photo inside. Tap or shake repeatedly to stir up more snow."></canvas></div>
 
 
   <section class="card" aria-live="polite">
     <p id="status">All settled — shake your phone!</p>
     <div class="bar"><div id="fill"></div></div>
-    <div class="meta"><span id="settledLabel">100% settled</span><span id="stormLabel">Storm: calm</span><span id="flakeCount">Snowflakes: 680</span><span id="shakeCount">Shakes: 0</span></div>
+    <div class="meta"><span id="settledLabel">100% settled</span><span id="stormLabel">Storm: calm</span><span id="flakeCount">Snowflakes: 0</span><span id="shakeCount">Shakes: 0</span></div>
     <div class="row" style="margin-top:12px">
       <button id="shakeBtn" type="button">Shake the globe</button>
     </div>
   </section>
 
-  <footer>Snow Globe v1.4.0 · always-on on the NUC · no ads, no accounts</footer>
+  <footer>Snow Globe v1.5.0 · always-on on the NUC · no ads, no accounts</footer>
 
 <script>
 "use strict";
@@ -104,6 +104,10 @@ const permCard = document.getElementById("permCard");
 const permText = document.getElementById("permText");
 const howBtn = document.getElementById("howBtn");
 const howText = document.getElementById("howText");
+// Andrew (Dec 24, 2026): a real photo of the five Van Eks inside the
+// globe instead of the cabin drawing — snow falls in front of the family.
+const familyPhoto = new Image();
+familyPhoto.src = "/family.jpg";
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const FLAKE_COUNT = reduced ? 380 : 680;
@@ -190,6 +194,14 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
+// Andrew (Dec 24, 2026): as snowflakes settle, subtract them from the
+// total — shaking adds more, settling takes them back off the count.
+function airborneCount() {
+  let n = 0;
+  for (const f of flakes) if (!f.settled) n++;
+  return n;
+}
+
 function settledFraction() {
   let n = 0;
   for (const f of flakes) if (f.settled) n++;
@@ -214,7 +226,7 @@ function updateHud(now) {
   fillEl.style.width = pct + "%";
   settledLabel.textContent = pct + "% settled";
   shakeCountEl.textContent = "Shakes: " + shakes;
-  flakeCountEl.textContent = "Snowflakes: " + flakes.length.toLocaleString();
+  flakeCountEl.textContent = "Snowflakes: " + airborneCount().toLocaleString();
   stormLabel.textContent = "Storm: " + stormName();
 }
 
@@ -267,7 +279,7 @@ function shake(strength) {
   spawnFlakes(Math.round((35 + 55 * s) * (reduced ? 0.6 : 1)), s);
   state = "falling";
   shakes++;
-  setStatus("More snow! " + flakes.length.toLocaleString() +
+  setStatus("More snow! " + airborneCount().toLocaleString() +
     " flakes and counting — keep shaking to bring out more… (" + stormName() + ")");
   if (navigator.vibrate) navigator.vibrate(25);
   keepAwake();
@@ -330,18 +342,6 @@ function step(dt, now) {
 function px(x) { return CX + x * R; }
 function py(y) { return CY + y * R; }
 
-function tree(x, baseY, h, tone) {
-  ctx.fillStyle = tone;
-  for (let i = 0; i < 3; i++) {
-    const w = h * (0.42 - i * 0.10), y0 = baseY - h * i * 0.26, y1 = y0 - h * 0.46;
-    ctx.beginPath();
-    ctx.moveTo(px(x - w / 2), py(y0)); ctx.lineTo(px(x + w / 2), py(y0)); ctx.lineTo(px(x), py(y1));
-    ctx.closePath(); ctx.fill();
-  }
-  ctx.fillStyle = "rgba(255,255,255,.85)";
-  ctx.beginPath(); ctx.arc(px(x), py(baseY - h * 0.98), R * 0.016, 0, Math.PI * 2); ctx.fill();
-}
-
 function draw(now) {
   ctx.clearRect(0, 0, W, H);
   const t = now / 1000;
@@ -365,7 +365,7 @@ function draw(now) {
   ctx.fillStyle = "#4c2e17";
   ctx.font = "600 " + Math.max(11, R * 0.085) + "px Georgia, serif";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText("Snow Globe", CX, baseTop + baseH * 0.34 + plaqueH / 2 + 1);
+  ctx.fillText("Van Ek Family", CX, baseTop + baseH * 0.34 + plaqueH / 2 + 1);
 
   // Glass interior.
   ctx.save();
@@ -374,77 +374,33 @@ function draw(now) {
   sky.addColorStop(0, "#0d2140"); sky.addColorStop(0.55, "#1d3a5f"); sky.addColorStop(1, "#33517a");
   ctx.fillStyle = sky; ctx.fillRect(CX - R, CY - R, R * 2, R * 2);
 
-  for (const s of stars) {
-    if (Math.hypot(s.x, s.y) > 0.97) continue;
-    ctx.globalAlpha = 0.45 + 0.4 * Math.abs(Math.sin(t * 0.8 + s.tw));
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath(); ctx.arc(px(s.x), py(s.y), Math.max(0.7, s.r * R), 0, Math.PI * 2); ctx.fill();
+  // Van Ek family photo background (Andrew, Dec 24, 2026): a blurred,
+  // darkened copy fills the whole glass, then the sharp photo sits
+  // fit-to-width inside it so all five Van Eks stay visible, with the
+  // snow falling in front of them.
+  if (familyPhoto.complete && familyPhoto.naturalWidth) {
+    const iw = familyPhoto.naturalWidth, ih = familyPhoto.naturalHeight;
+    const coverH = R * 2.15, coverW = coverH * iw / ih;
+    ctx.save();
+    try { ctx.filter = "blur(16px) brightness(0.72) saturate(1.05)"; } catch (e) {}
+    ctx.drawImage(familyPhoto, CX - coverW / 2, CY - coverH / 2, coverW, coverH);
+    ctx.restore();
+    const photoW = R * 1.82, photoH = photoW * ih / iw;
+    const photoX = CX - photoW / 2, photoY = CY - photoH / 2 - R * 0.04;
+    ctx.save();
+    ctx.shadowColor = "rgba(4,12,24,.45)"; ctx.shadowBlur = R * 0.05;
+    ctx.drawImage(familyPhoto, photoX, photoY, photoW, photoH);
+    ctx.restore();
+    // Gentle winter tint so the sunny photo sits inside the globe.
+    const tint = ctx.createLinearGradient(0, CY - R, 0, CY + R);
+    tint.addColorStop(0, "rgba(140,190,240,.10)");
+    tint.addColorStop(1, "rgba(20,50,90,.18)");
+    ctx.fillStyle = tint; ctx.fillRect(CX - R, CY - R, R * 2, R * 2);
   }
-  ctx.globalAlpha = 1;
-
-  // Moon with a soft halo.
-  const moon = ctx.createRadialGradient(px(0.52), py(-0.58), R * 0.02, px(0.52), py(-0.58), R * 0.30);
-  moon.addColorStop(0, "rgba(255,246,214,.95)"); moon.addColorStop(0.35, "rgba(255,246,214,.35)");
-  moon.addColorStop(1, "rgba(255,246,214,0)");
-  ctx.fillStyle = moon; ctx.fillRect(CX - R, CY - R, R * 2, R * 2);
-  ctx.fillStyle = "#fff3cf";
-  ctx.beginPath(); ctx.arc(px(0.52), py(-0.58), R * 0.085, 0, Math.PI * 2); ctx.fill();
-
-  // Distant hills.
-  ctx.fillStyle = "#274a6e";
-  ctx.beginPath();
-  ctx.moveTo(px(-1), py(0.55));
-  ctx.quadraticCurveTo(px(-0.45), py(0.08), px(0.05), py(0.42));
-  ctx.quadraticCurveTo(px(0.5), py(0.12), px(1), py(0.55));
-  ctx.lineTo(px(1), py(1)); ctx.lineTo(px(-1), py(1));
-  ctx.closePath(); ctx.fill();
-
-  // Cabin.
-  const cabX = -0.30, cabBase = groundY(cabX) + 0.02, cabW = 0.42, cabH = 0.30;
-  ctx.fillStyle = "#5d3b22";
-  ctx.fillRect(px(cabX - cabW / 2), py(cabBase - cabH), cabW * R, cabH * R);
-  ctx.fillStyle = "#3f2817";
-  ctx.beginPath();
-  ctx.moveTo(px(cabX - cabW / 2 - 0.05), py(cabBase - cabH));
-  ctx.lineTo(px(cabX + cabW / 2 + 0.05), py(cabBase - cabH));
-  ctx.lineTo(px(cabX), py(cabBase - cabH - 0.20));
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = Math.max(2, R * 0.018);
-  ctx.beginPath();
-  ctx.moveTo(px(cabX - cabW / 2 - 0.05), py(cabBase - cabH));
-  ctx.lineTo(px(cabX), py(cabBase - cabH - 0.20));
-  ctx.lineTo(px(cabX + cabW / 2 + 0.05), py(cabBase - cabH));
-  ctx.stroke();
-  ctx.fillStyle = "#ffd977";
-  ctx.fillRect(px(cabX - 0.13), py(cabBase - 0.20), R * 0.085, R * 0.10);
-  ctx.fillRect(px(cabX + 0.05), py(cabBase - 0.20), R * 0.085, R * 0.10);
-  ctx.fillStyle = "#402a18";
-  ctx.fillRect(px(cabX - 0.035), py(cabBase - 0.17), R * 0.07, R * 0.17);
-
-  // Pine trees.
-  tree(0.38, groundY(0.38) + 0.03, 0.62, "#173d2c");
-  tree(0.62, groundY(0.62) + 0.03, 0.46, "#1d4a34");
-  tree(-0.68, groundY(-0.68) + 0.03, 0.50, "#1d4a34");
-  tree(0.10, groundY(0.10) + 0.02, 0.34, "#24573d");
-
-  // Snowman.
-  const smX = 0.18, smBase = groundY(smX) + 0.01;
-  ctx.fillStyle = "#f4f9ff";
-  ctx.beginPath(); ctx.arc(px(smX), py(smBase - 0.075), R * 0.085, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(px(smX), py(smBase - 0.20), R * 0.058, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#22303f";
-  ctx.beginPath(); ctx.arc(px(smX - 0.02), py(smBase - 0.215), R * 0.008, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(px(smX + 0.02), py(smBase - 0.215), R * 0.008, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#e8833a";
-  ctx.beginPath();
-  ctx.moveTo(px(smX), py(smBase - 0.20)); ctx.lineTo(px(smX + 0.075), py(smBase - 0.19));
-  ctx.lineTo(px(smX), py(smBase - 0.185)); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = "#c0392b"; ctx.lineWidth = Math.max(2, R * 0.016);
-  ctx.beginPath(); ctx.moveTo(px(smX - 0.045), py(smBase - 0.155)); ctx.lineTo(px(smX + 0.045), py(smBase - 0.155)); ctx.stroke();
 
   // Snowfield.
   const snowGrad = ctx.createLinearGradient(0, py(0.42), 0, py(1));
-  snowGrad.addColorStop(0, "#ffffff"); snowGrad.addColorStop(1, "#cfe2f5");
+  snowGrad.addColorStop(0, "rgba(255,255,255,.92)"); snowGrad.addColorStop(1, "rgba(207,226,245,.96)");
   ctx.fillStyle = snowGrad;
   ctx.beginPath();
   ctx.moveTo(px(-1), py(1));

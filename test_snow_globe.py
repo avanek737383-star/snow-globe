@@ -87,11 +87,28 @@ class SnowGlobeTests(unittest.TestCase):
         finally:
             os.unlink(path)
 
+    def test_family_photo_background(self):
+        # Andrew (Dec 24, 2026): photo of the five Van Eks inside the
+        # globe instead of the drawing; settled flakes subtract from
+        # the total since shaking adds more.
+        for s in ["familyPhoto", "/family.jpg", "Van Ek family photo",
+                  "all five Van Eks stay visible", "airborneCount",
+                  "subtract them from the"]:
+            self.assertIn(s, html)
+        for banned in ["Cabin.", "Snowman.", "Pine trees.", "function tree("]:
+            self.assertNotIn(banned, html)
+        self.assertIn('"/family.jpg"', server)
+        self.assertIn("image/jpeg", server)
+        photo = os.path.join(BASE, "family.jpg")
+        self.assertTrue(os.path.exists(photo))
+        with open(photo, "rb") as fh:
+            self.assertEqual(fh.read(2), b"\xff\xd8")  # JPEG magic
+
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.4.0")
-        self.assertIn("v1.4.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.5.0")
+        self.assertIn("v1.5.0", html)
 
 
 if __name__ == "__main__":

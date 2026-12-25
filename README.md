@@ -7,8 +7,11 @@ a snow globe that prompts for permission to shake the phone, virtual snow
 in a nice shape. Originally you could only shake again once the snow died
 down; Andrew changed his mind the same evening (see v1.1.0).
 
-- **Glass globe scene**: cabin with lit windows, pine trees, a snowman, moon
-  and twinkling stars over a snowfield mound, wooden base with a brass plaque
+- **Glass globe scene (v1.5.0)**: a real photo of the five Van Eks inside
+  the globe (Andrew's pick, Dec 24, 2026, replacing the cabin drawing) —
+  blurred copy fills the glass, sharp photo fit-to-width so all five stay
+  visible, snow falls in front, snowfield mound at the bottom, wooden
+  base with a "Van Ek Family" brass plaque. Photo is metadata-stripped
 - **Shake permission up front**: an "Enable shake" card explains the iOS
   Motion & Orientation prompt before it appears (CellRadar lesson,
   Dec 24, 2026); denied/unsupported gets a plain How-to-fix note and the
@@ -20,7 +23,8 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   brand-new flakes that come up from the bottom snowfield (v1.4.0; they
   used to reappear suspended near the top), so the snowflake count keeps
   increasing shake after shake toward a generous phone-safety ceiling
-  (6,000; HUD shows the live count). Existing airborne flakes only feel a
+  (6,000; HUD shows the live airborne count — as flakes settle they are
+  subtracted from the total, since shaking is what adds more). Existing airborne flakes only feel a
   whisper of sideways turbulence and keep drifting down at their own
   terminal velocity. The enable-shake prompt is a compact centered card
   above the globe, so the button needs no scrolling to reach.
@@ -40,6 +44,7 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   Awake/X overlay
 
 ## Changelog
+- v1.5.0 (2026-12-24): Van Ek family photo of all five inside the globe instead of the cabin drawing, snow in front; settled flakes subtract from the snowflake total.
 - v1.4.0 (2026-12-24): new flakes rise up from the bottom snowfield instead of reappearing near the top; enable-shake text box shrunk, centered, and moved above the globe so enabling needs no scroll.
 - v1.3.0 (2026-12-24): natural-globe physics — existing flakes never boosted to the top, gentle varied lift, every shake spawns more flakes so the count keeps growing.
 - v1.2.0 (2026-12-24): removed direction-aware shaking (flakes clung to the sides); shake amount only, more shake = more snow repeatedly; landed flakes disappear into the snowfield.

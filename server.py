@@ -51,6 +51,10 @@ class Handler(BaseHTTPRequestHandler):
                 version = fh.read().strip()
             self._send(200, "application/json", json.dumps(
                 {"ok": True, "service": "snow-globe", "port": PORT, "version": version}))
+        elif path == "/family.jpg":
+            # Van Ek family photo inside the globe (Andrew, Dec 24, 2026).
+            with open(os.path.join(BASE, "family.jpg"), "rb") as fh:
+                self._send(200, "image/jpeg", fh.read())
         elif path == "/icon.svg":
             self._send(200, "image/svg+xml", ICON)
         elif path == "/manifest.webmanifest":
