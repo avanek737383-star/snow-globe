@@ -48,7 +48,8 @@
 <body>
   <h1>🔮 Snow Globe</h1>
   <p class="sub">Shake your phone and watch the snow fall.<br>
-  Shake as much as you want — the more you shake, the more snow flies.</p>
+  Shake as much as you want — every shake brings out more snow,<br>
+  and the flakes already falling just keep drifting down.</p>
 
   <div id="stage"><canvas id="globe" aria-label="Virtual snow globe. Tap or shake repeatedly to stir up more snow."></canvas></div>
 
@@ -68,13 +69,13 @@
   <section class="card" aria-live="polite">
     <p id="status">All settled — shake your phone!</p>
     <div class="bar"><div id="fill"></div></div>
-    <div class="meta"><span id="settledLabel">100% settled</span><span id="stormLabel">Storm: calm</span><span id="shakeCount">Shakes: 0</span></div>
+    <div class="meta"><span id="settledLabel">100% settled</span><span id="stormLabel">Storm: calm</span><span id="flakeCount">Snowflakes: 680</span><span id="shakeCount">Shakes: 0</span></div>
     <div class="row" style="margin-top:12px">
       <button id="shakeBtn" type="button">Shake the globe</button>
     </div>
   </section>
 
-  <footer>Snow Globe v1.2.0 · always-on on the NUC · no ads, no accounts</footer>
+  <footer>Snow Globe v1.3.0 · always-on on the NUC · no ads, no accounts</footer>
 
 <script>
 "use strict";
@@ -84,6 +85,7 @@ const statusEl = document.getElementById("status");
 const fillEl = document.getElementById("fill");
 const settledLabel = document.getElementById("settledLabel");
 const shakeCountEl = document.getElementById("shakeCount");
+const flakeCountEl = document.getElementById("flakeCount");
 const stormLabel = document.getElementById("stormLabel");
 const shakeBtn = document.getElementById("shakeBtn");
 const enableBtn = document.getElementById("enableBtn");
@@ -94,10 +96,11 @@ const howText = document.getElementById("howText");
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const FLAKE_COUNT = reduced ? 380 : 680;
+const MAX_FLAKES = reduced ? 2500 : 6000;  // safety ceiling; count grows every shake toward it
 const SETTLE_EPSILON = 0.995;      // fraction settled that counts as died down
 const SHAKE_THRESHOLD = 11;        // m/s^2 of linear acceleration
 const SHAKE_DEBOUNCE_MS = 160;     // continuous shaking keeps stirring
-const MAX_STORM_ENERGY = 3.2;      // cap so physics stays pretty, not chaotic
+const MAX_STORM_ENERGY = 3.2;      // HUD storm label only — never lifts flakes
 
 let W = 0, H = 0, CX = 0, CY = 0, R = 0;
 let state = "settled";             // "settled" | "falling" (never locks shaking)
@@ -122,12 +125,12 @@ function groundY(x) {
 }
 
 const flakes = [];
-for (let i = 0; i < FLAKE_COUNT; i++) {
+function makeFlake() {
   // Spread home slots across the snowfield, denser near the middle.
   const u = (Math.random() + Math.random() + Math.random()) / 3; // 0..1 bell
   const x = (u * 2 - 1) * 0.80;
   const layer = Math.random() * 0.055;
-  flakes.push({
+  return {
     x, y: groundY(x) - layer, homeX: x, layer,
     vx: 0, vy: 0,
     r: 0.006 + Math.pow(Math.random(), 2) * 0.016,
@@ -136,7 +139,32 @@ for (let i = 0; i < FLAKE_COUNT; i++) {
     term: 0.13 + Math.random() * 0.17,   // terminal fall speed, units/sec
     settled: true,
     fade: 0          // landed flakes fade into the snowfield and disappear
-  });
+  };
+}
+for (let i = 0; i < FLAKE_COUNT; i++) flakes.push(makeFlake());
+
+// Andrew (Dec 24, 2026): shaking brings out MORE snow — the flake count
+// keeps growing shake after shake (toward a generous safety ceiling so a
+// phone never melts), instead of the same flakes rocketing to the top.
+// New flakes appear suspended throughout the globe, biased low like a
+// real globe just turned over — not piled at the top — and simply drift
+// down at their own terminal velocity.
+function spawnFlakes(n) {
+  let spawned = 0;
+  while (spawned < n && flakes.length < MAX_FLAKES) {
+    const f = makeFlake();
+    f.y = 0.48 - Math.pow(Math.random(), 1.35) * 1.15;   // -0.67..0.48, biased low
+    const xLim = Math.sqrt(Math.max(0, 1 - f.y * f.y)) * 0.86;
+    f.x = (Math.random() * 2 - 1) * xLim;
+    f.homeX = f.x;
+    f.vx = (Math.random() - 0.5) * 0.10;
+    f.vy = -0.04 + Math.random() * 0.16;                  // near-suspended, never launched up
+    f.settled = false;
+    f.fade = 0;
+    flakes.push(f);
+    spawned++;
+  }
+  return spawned;
 }
 
 function resize() {
@@ -175,6 +203,7 @@ function updateHud(now) {
   fillEl.style.width = pct + "%";
   settledLabel.textContent = pct + "% settled";
   shakeCountEl.textContent = "Shakes: " + shakes;
+  flakeCountEl.textContent = "Snowflakes: " + flakes.length.toLocaleString();
   stormLabel.textContent = "Storm: " + stormName();
 }
 
@@ -190,36 +219,45 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && state === "falling") keepAwake();
 });
 
-// Unlimited shaking, amount only (Andrew, Dec 24, 2026): direction-aware
-// impulses made flakes cling to the glass sides, so they are gone. Only how
-// much you shake matters — stormEnergy accumulates with every shake, a
-// bigger share of settled flakes launches, airborne flakes get an upward
-// boost, and repeated shaking keeps stirring up more snow.
+// Natural-globe shaking (Andrew, Dec 24, 2026): not every flake goes up
+// to the top, and flakes already in the air are NOT boosted upward again —
+// that looked unnatural. Each shake (1) gently lifts a fresh batch of
+// settled flakes to varied, mostly low heights, and (2) brings out brand
+// new flakes, so the snow count keeps increasing shake after shake.
+// Existing airborne flakes only feel a whisper of sideways turbulence and
+// keep drifting down. More shake = more snow, again and again.
 function shake(strength) {
   const s = Math.max(0.35, Math.min(2.2, strength || 1));
   stormEnergy = Math.min(MAX_STORM_ENERGY, stormEnergy + 0.55 * s);
-  // Launch a share of settled flakes that grows with storm energy:
-  // a gentle first shake lifts some, repeated hard shaking lifts nearly all.
-  const launchShare = Math.min(0.98, 0.35 + stormEnergy * 0.28);
+  // Lift a batch sized by shake amount — never a share of everything, so
+  // most settled snow stays put and the globe never empties to the top.
+  let settledCount = 0;
+  for (const f of flakes) if (f.settled) settledCount++;
+  const launchBudget = Math.round((90 + 150 * s) * (reduced ? 0.6 : 1));
+  const launchP = settledCount ? Math.min(1, launchBudget / settledCount) : 0;
   for (const f of flakes) {
     if (f.settled) {
-      if (Math.random() > launchShare) continue;
+      if (Math.random() > launchP) continue;
       f.settled = false;
       f.fade = 0;
       if (f.y > groundY(f.x) - 0.02) f.y = groundY(f.x) - 0.02 - Math.random() * 0.05;
-      // Mostly straight up with a little random drift — never toward the glass.
-      f.vx = (Math.random() - 0.5) * 0.35 * s;
-      f.vy = -(0.45 + Math.random() * 1.05) * s;
+      f.vx = (Math.random() - 0.5) * 0.22 * s;
+      // Gentle, varied lift: most flakes rise a little, a few rise higher,
+      // none rocket to the top of the glass.
+      f.vy = -(0.25 + Math.pow(Math.random(), 1.7) * 0.95) * Math.min(s, 1.3);
     } else {
-      // Airborne boost from shake amount only: up, with sideways drift damped
-      // so flakes stay in the middle instead of clinging to the sides.
-      f.vx = f.vx * 0.82 + (Math.random() - 0.5) * 0.18 * s;
-      f.vy -= (0.25 + Math.random() * 0.55) * s;
+      // Already falling: no upward boost, ever. Just a tiny sideways
+      // stir while gravity keeps doing its thing.
+      f.vx += (Math.random() - 0.5) * 0.05 * s;
     }
   }
+  // More snow comes out with every shake — count grows toward infinity
+  // (MAX_FLAKES is only a phone-safety ceiling).
+  spawnFlakes(Math.round((35 + 55 * s) * (reduced ? 0.6 : 1)));
   state = "falling";
   shakes++;
-  setStatus("Snowstorm! Keep shaking to stir up more snow… (" + stormName() + ")");
+  setStatus("More snow! " + flakes.length.toLocaleString() +
+    " flakes and counting — keep shaking to bring out more… (" + stormName() + ")");
   if (navigator.vibrate) navigator.vibrate(25);
   keepAwake();
   updateHud(performance.now() + 1000);
@@ -252,8 +290,6 @@ function step(dt, now) {
     f.vx += Math.sin(t * f.freq + f.phase) * 0.12 * dt;
     // Anti-cling: near the sides, ease flakes back toward the middle.
     if (Math.abs(f.x) > 0.72) f.vx -= Math.sign(f.x) * (Math.abs(f.x) - 0.72) * 2.2 * dt;
-    // A strong storm keeps flakes aloft longer instead of raining straight down.
-    if (stormEnergy > 1.2) f.vy -= (stormEnergy - 1.2) * 0.18 * dt;
     f.vx *= Math.exp(-1.1 * dt);
     f.x += f.vx * dt;
     f.y += f.vy * dt;
@@ -483,7 +519,7 @@ async function enableShake() {
       motionEnabled = true;
     }
     permText.textContent = "Shake is on — give your phone a shake and watch the snow fly. " +
-      "Shake as much as you want — the more you shake, the more snow flies.";
+      "Shake as much as you want — every shake brings out more snow.";
     enableBtn.textContent = "Shake enabled ✓";
     enableBtn.disabled = true;
     howBtn.classList.add("hidden"); howText.classList.add("hidden");
@@ -505,7 +541,7 @@ if (typeof DeviceMotionEvent !== "undefined" &&
   window.addEventListener("devicemotion", onMotion);
   motionEnabled = true;
   permText.textContent = "Shake is on — give your phone a shake and watch the snow fly. " +
-    "Shake as much as you want — the more you shake, the more snow flies.";
+    "Shake as much as you want — every shake brings out more snow.";
   enableBtn.textContent = "Shake enabled ✓";
   enableBtn.disabled = true;
 }
