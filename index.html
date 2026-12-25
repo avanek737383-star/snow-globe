@@ -27,6 +27,17 @@
     border-radius: 16px;
   }
   .card p { margin: 0 0 10px; color: #c9d9ea; line-height: 1.45; }
+  /* Andrew (Dec 24, 2026): keep the enable-shake prompt compact and
+     centered above the globe so the button is reachable with no scroll. */
+  #permCard {
+    width: min(92vw, 420px); margin: 0 auto 10px; padding: 10px 14px 12px;
+    text-align: center;
+  }
+  #permCard p {
+    margin: 0 auto 8px; max-width: 36ch;
+    font-size: .9rem; line-height: 1.35; text-align: center;
+  }
+  #permCard .row { justify-content: center; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
   button {
     appearance: none; border: 0; border-radius: 999px; padding: 12px 20px;
@@ -51,12 +62,9 @@
   Shake as much as you want — every shake brings out more snow,<br>
   and the flakes already falling just keep drifting down.</p>
 
-  <div id="stage"><canvas id="globe" aria-label="Virtual snow globe. Tap or shake repeatedly to stir up more snow."></canvas></div>
-
   <section class="card" id="permCard">
-    <p id="permText">To shake the globe by shaking your phone, allow motion access.
-    On iPhone, Safari will ask for Motion &amp; Orientation permission when you tap the button —
-    that prompt is expected, and it only lets this page feel the shake.</p>
+    <p id="permText">Allow motion access so shaking your phone shakes the globe.
+    Safari will ask for Motion &amp; Orientation permission — that prompt is expected.</p>
     <div class="row">
       <button id="enableBtn" type="button">Enable shake</button>
       <button id="howBtn" class="secondary hidden" type="button">How to fix</button>
@@ -65,6 +73,9 @@
     On iPhone: Settings → Safari → Motion &amp; Orientation Access, turn it on, then reload this page.
     Until then, tapping the globe or the Shake button works just the same.</p>
   </section>
+
+  <div id="stage"><canvas id="globe" aria-label="Virtual snow globe. Tap or shake repeatedly to stir up more snow."></canvas></div>
+
 
   <section class="card" aria-live="polite">
     <p id="status">All settled — shake your phone!</p>
@@ -75,7 +86,7 @@
     </div>
   </section>
 
-  <footer>Snow Globe v1.3.0 · always-on on the NUC · no ads, no accounts</footer>
+  <footer>Snow Globe v1.4.0 · always-on on the NUC · no ads, no accounts</footer>
 
 <script>
 "use strict";
@@ -146,19 +157,19 @@ for (let i = 0; i < FLAKE_COUNT; i++) flakes.push(makeFlake());
 // Andrew (Dec 24, 2026): shaking brings out MORE snow — the flake count
 // keeps growing shake after shake (toward a generous safety ceiling so a
 // phone never melts), instead of the same flakes rocketing to the top.
-// New flakes appear suspended throughout the globe, biased low like a
-// real globe just turned over — not piled at the top — and simply drift
-// down at their own terminal velocity.
-function spawnFlakes(n) {
+// Andrew (Dec 24, 2026): new flakes come up from the bottom — they start
+// in the snowfield and rise into the globe, instead of reappearing up
+// near the top. Each gets a gentle, varied upward launch (most rise a
+// little, a few rise higher, none rocket to the top of the glass), then
+// gravity and drag take over and they drift back down.
+function spawnFlakes(n, strength) {
+  const s = Math.min(strength || 1, 1.25);
   let spawned = 0;
   while (spawned < n && flakes.length < MAX_FLAKES) {
-    const f = makeFlake();
-    f.y = 0.48 - Math.pow(Math.random(), 1.35) * 1.15;   // -0.67..0.48, biased low
-    const xLim = Math.sqrt(Math.max(0, 1 - f.y * f.y)) * 0.86;
-    f.x = (Math.random() * 2 - 1) * xLim;
-    f.homeX = f.x;
-    f.vx = (Math.random() - 0.5) * 0.10;
-    f.vy = -0.04 + Math.random() * 0.16;                  // near-suspended, never launched up
+    const f = makeFlake();              // home slot spread across the snowfield
+    f.y = groundY(f.x) - f.layer - Math.random() * 0.03;  // start at the bottom
+    f.vx = (Math.random() - 0.5) * 0.14;
+    f.vy = -(0.30 + Math.pow(Math.random(), 1.55) * 1.0) * s;  // rise from the bottom
     f.settled = false;
     f.fade = 0;
     flakes.push(f);
@@ -251,9 +262,9 @@ function shake(strength) {
       f.vx += (Math.random() - 0.5) * 0.05 * s;
     }
   }
-  // More snow comes out with every shake — count grows toward infinity
-  // (MAX_FLAKES is only a phone-safety ceiling).
-  spawnFlakes(Math.round((35 + 55 * s) * (reduced ? 0.6 : 1)));
+  // More snow comes out with every shake, rising up from the bottom —
+  // count grows toward infinity (MAX_FLAKES is only a phone-safety ceiling).
+  spawnFlakes(Math.round((35 + 55 * s) * (reduced ? 0.6 : 1)), s);
   state = "falling";
   shakes++;
   setStatus("More snow! " + flakes.length.toLocaleString() +
@@ -518,15 +529,13 @@ async function enableShake() {
       window.addEventListener("devicemotion", onMotion);
       motionEnabled = true;
     }
-    permText.textContent = "Shake is on — give your phone a shake and watch the snow fly. " +
-      "Shake as much as you want — every shake brings out more snow.";
+    permText.textContent = "Shake is on — shake your phone and watch the snow fly.";
     enableBtn.textContent = "Shake enabled ✓";
     enableBtn.disabled = true;
     howBtn.classList.add("hidden"); howText.classList.add("hidden");
     keepAwake();
   } catch (err) {
-    permText.textContent = "Motion access isn't available, so phone-shaking is off for now. " +
-      "Tapping the globe or the Shake button still works.";
+    permText.textContent = "Motion access isn't available — tapping the globe or Shake still works.";
     enableBtn.textContent = "Try enabling shake again";
     howBtn.classList.remove("hidden");
   }
@@ -540,8 +549,7 @@ if (typeof DeviceMotionEvent !== "undefined" &&
     typeof DeviceMotionEvent.requestPermission !== "function") {
   window.addEventListener("devicemotion", onMotion);
   motionEnabled = true;
-  permText.textContent = "Shake is on — give your phone a shake and watch the snow fly. " +
-    "Shake as much as you want — every shake brings out more snow.";
+  permText.textContent = "Shake is on — shake your phone and watch the snow fly.";
   enableBtn.textContent = "Shake enabled ✓";
   enableBtn.disabled = true;
 }

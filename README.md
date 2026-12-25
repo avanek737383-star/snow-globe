@@ -13,15 +13,17 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   Motion & Orientation prompt before it appears (CellRadar lesson,
   Dec 24, 2026); denied/unsupported gets a plain How-to-fix note and the
   tap-the-globe / Shake-button fallback still works
-- **Natural-globe shaking (v1.3.0, Andrew Dec 24, 2026)**: not every
+- **Natural-globe shaking (v1.4.0, Andrew Dec 24, 2026)**: not every
   flake goes up to the top, and flakes already falling are never boosted
   upward again — that looked unnatural. Each shake gently lifts a fresh
   batch of settled flakes to varied, mostly low heights and brings out
-  brand-new flakes suspended throughout the globe (biased low, like a real
-  globe just turned over), so the snowflake count keeps increasing shake
-  after shake toward a generous phone-safety ceiling (6,000; HUD shows the
-  live count). Existing airborne flakes only feel a whisper of sideways
-  turbulence and keep drifting down at their own terminal velocity.
+  brand-new flakes that come up from the bottom snowfield (v1.4.0; they
+  used to reappear suspended near the top), so the snowflake count keeps
+  increasing shake after shake toward a generous phone-safety ceiling
+  (6,000; HUD shows the live count). Existing airborne flakes only feel a
+  whisper of sideways turbulence and keep drifting down at their own
+  terminal velocity. The enable-shake prompt is a compact centered card
+  above the globe, so the button needs no scrolling to reach.
 - **Unlimited shaking, amount only (v1.2.0)**: no one-shot lockout;
   direction awareness from v1.1.0 was removed because it made flakes cling
   to the glass sides; only shake amount matters. Storm label still climbs
@@ -38,6 +40,7 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   Awake/X overlay
 
 ## Changelog
+- v1.4.0 (2026-12-24): new flakes rise up from the bottom snowfield instead of reappearing near the top; enable-shake text box shrunk, centered, and moved above the globe so enabling needs no scroll.
 - v1.3.0 (2026-12-24): natural-globe physics — existing flakes never boosted to the top, gentle varied lift, every shake spawns more flakes so the count keeps growing.
 - v1.2.0 (2026-12-24): removed direction-aware shaking (flakes clung to the sides); shake amount only, more shake = more snow repeatedly; landed flakes disappear into the snowfield.
 - v1.1.0 (2026-12-24): removed settle lockout; unlimited intensity/direction-aware shaking.

@@ -41,12 +41,24 @@ class SnowGlobeTests(unittest.TestCase):
         # shake like a real globe.
         for s in ["spawnFlakes", "MAX_FLAKES", "flakeCount",
                   "not every flake goes up", "no upward boost, ever",
-                  "count grows toward infinity", "biased low",
+                  "count grows toward infinity", "come up from the bottom",
                   "Math.pow(Math.random(), 1.7)"]:
             self.assertIn(s, html)
         # The only vy decrement left is the glass-collision velocity kill.
         self.assertEqual(html.count("f.vy -="), 1)
         self.assertIn("f.vy -= dot * ny", html)
+
+    def test_new_flakes_rise_from_bottom_and_compact_enable(self):
+        # Andrew (Dec 24, 2026): new flakes come up from the bottom
+        # instead of reappearing near the top; the enable-shake text box
+        # is shrunk and centered so enabling needs no scroll.
+        for s in ["f.y = groundY(f.x) - f.layer", "rise from the bottom",
+                  "#permCard", "text-align: center",
+                  "width: min(92vw, 420px)", "max-width: 36ch"]:
+            self.assertIn(s, html)
+        self.assertNotIn("0.48 - Math.pow(Math.random(), 1.35)", html)
+        # Permission card sits above the globe: button visible, no scroll.
+        self.assertLess(html.index('id="permCard"'), html.index('id="stage"'))
 
     def test_landed_flakes_disappear(self):
         # Andrew (Dec 24, 2026): when a flake lands at the bottom it
@@ -78,8 +90,8 @@ class SnowGlobeTests(unittest.TestCase):
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.3.0")
-        self.assertIn("v1.3.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.4.0")
+        self.assertIn("v1.4.0", html)
 
 
 if __name__ == "__main__":
