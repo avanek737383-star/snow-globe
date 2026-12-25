@@ -16,13 +16,18 @@ class SnowGlobeTests(unittest.TestCase):
                   "How to fix", "devicemotion", "SHAKE_THRESHOLD"]:
             self.assertIn(s, html)
 
-    def test_settle_lockout(self):
-        # Andrew's rule: only shake again once the snow has died down.
-        for s in ['state === "falling"', "Snow is still falling",
-                  "wait for it to settle", "shakeBtn.disabled = true",
-                  "shakeBtn.disabled = false", "SETTLE_EPSILON",
-                  "MIN_FALL_MS", "MAX_FALL_MS", "% settled"]:
+    def test_unlimited_shake(self):
+        # Andrew (Dec 24, 2026): no one-shot lockout — shake unlimited,
+        # intensity/direction aware, more shake = more snow.
+        for s in ["stormEnergy", "MAX_STORM_ENERGY", "launchShare",
+                  "Side-to-side shake", "Up-and-down shake",
+                  "Toward-and-away shake", "whiteout", "stormName",
+                  "SHAKE_DEBOUNCE_MS", "% settled",
+                  "the more you shake, the more snow"]:
             self.assertIn(s, html)
+        for banned in ["wait for it to settle", "shakeBtn.disabled",
+                       "MIN_FALL_MS", "MAX_FALL_MS"]:
+            self.assertNotIn(banned, html)
 
     def test_scene_and_physics(self):
         for s in ["groundY", "terminal", "swirl", "Snow Globe",
@@ -47,8 +52,8 @@ class SnowGlobeTests(unittest.TestCase):
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.0.0")
-        self.assertIn("v1.0.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.1.0")
+        self.assertIn("v1.1.0", html)
 
 
 if __name__ == "__main__":
