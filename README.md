@@ -7,11 +7,16 @@ a snow globe that prompts for permission to shake the phone, virtual snow
 in a nice shape. Originally you could only shake again once the snow died
 down; Andrew changed his mind the same evening (see v1.1.0).
 
-- **Glass globe scene (v1.5.0)**: a real photo of the five Van Eks inside
-  the globe (Andrew's pick, Dec 24, 2026, replacing the cabin drawing) —
-  blurred copy fills the glass, sharp photo fit-to-width so all five stay
-  visible, snow falls in front, snowfield mound at the bottom, wooden
-  base with a "Van Ek Family" brass plaque. Photo is metadata-stripped
+- **Glass globe scene (v1.5.0, cleaned up v1.7.0)**: a real photo of the
+  five Van Eks inside the globe (Andrew's pick, Dec 24, 2026, replacing
+  the cabin drawing) — drawn exactly once, fit to the full width of the
+  glass so all five stay visible, snow falls in front, snowfield mound
+  at the bottom, wooden base with a "Van Ek Family" brass plaque. No
+  blurred second copy behind it and no curved glass-highlight arc:
+  Andrew flagged both on his phone the same evening (the blurred copy
+  read as the picture being in there twice, duplicate heads/edges at
+  the top and sides; the highlight read as a stray curved line).
+  Photo is metadata-stripped
 - **Shake permission up front**: an "Enable shake" card explains the iOS
   Motion & Orientation prompt before it appears (CellRadar lesson,
   Dec 24, 2026); denied/unsupported gets a plain How-to-fix note and the
@@ -48,6 +53,7 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   Awake/X overlay
 
 ## Changelog
+- v1.7.0 (2026-12-24): removed the curved inner glass-highlight arc and the blurred duplicate photo behind the family picture; the photo is drawn once, fit to the full width of the glass.
 - v1.6.0 (2026-12-24): new flakes launch from the bottom all the way to the top of the glass instead of peaking halfway; launch speed solved from the drag model per flake.
 - v1.5.0 (2026-12-24): Van Ek family photo of all five inside the globe instead of the cabin drawing, snow in front; settled flakes subtract from the snowflake total.
 - v1.4.0 (2026-12-24): new flakes rise up from the bottom snowfield instead of reappearing near the top; enable-shake text box shrunk, centered, and moved above the globe so enabling needs no scroll.

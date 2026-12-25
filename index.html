@@ -86,7 +86,7 @@
     </div>
   </section>
 
-  <footer>Snow Globe v1.6.0 · always-on on the NUC · no ads, no accounts</footer>
+  <footer>Snow Globe v1.7.0 · always-on on the NUC · no ads, no accounts</footer>
 
 <script>
 "use strict";
@@ -399,23 +399,17 @@ function draw(now) {
   sky.addColorStop(0, "#0d2140"); sky.addColorStop(0.55, "#1d3a5f"); sky.addColorStop(1, "#33517a");
   ctx.fillStyle = sky; ctx.fillRect(CX - R, CY - R, R * 2, R * 2);
 
-  // Van Ek family photo background (Andrew, Dec 24, 2026): a blurred,
-  // darkened copy fills the whole glass, then the sharp photo sits
-  // fit-to-width inside it so all five Van Eks stay visible, with the
-  // snow falling in front of them.
+  // Van Ek family photo background (Andrew, Dec 24, 2026): the photo
+  // is drawn exactly once, fit to the full width of the glass
+  // so all five Van Eks stay visible, with snow falling in front of them.
+  // No blurred second copy behind it — on Andrew's phone that read as
+  // the picture being in there twice, with duplicate heads and edges
+  // peeking out at the top and sides (v1.7.0).
   if (familyPhoto.complete && familyPhoto.naturalWidth) {
     const iw = familyPhoto.naturalWidth, ih = familyPhoto.naturalHeight;
-    const coverH = R * 2.15, coverW = coverH * iw / ih;
-    ctx.save();
-    try { ctx.filter = "blur(16px) brightness(0.72) saturate(1.05)"; } catch (e) {}
-    ctx.drawImage(familyPhoto, CX - coverW / 2, CY - coverH / 2, coverW, coverH);
-    ctx.restore();
-    const photoW = R * 1.82, photoH = photoW * ih / iw;
+    const photoW = R * 2, photoH = photoW * ih / iw;
     const photoX = CX - photoW / 2, photoY = CY - photoH / 2 - R * 0.04;
-    ctx.save();
-    ctx.shadowColor = "rgba(4,12,24,.45)"; ctx.shadowBlur = R * 0.05;
     ctx.drawImage(familyPhoto, photoX, photoY, photoW, photoH);
-    ctx.restore();
     // Gentle winter tint so the sunny photo sits inside the globe.
     const tint = ctx.createLinearGradient(0, CY - R, 0, CY + R);
     tint.addColorStop(0, "rgba(140,190,240,.10)");
@@ -447,12 +441,11 @@ function draw(now) {
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  // Glass rim + highlight.
+  // Glass rim only. The curved inner highlight arc was removed
+  // (Andrew, Dec 24, 2026): it was meant as 3D glass realism, but on
+  // a phone it just read as a stray curved line over the family.
   ctx.strokeStyle = "rgba(190,220,248,.85)"; ctx.lineWidth = Math.max(2, R * 0.012);
   ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = Math.max(3, R * 0.03);
-  ctx.lineCap = "round";
-  ctx.beginPath(); ctx.arc(CX, CY, R * 0.88, Math.PI * 1.05, Math.PI * 1.42); ctx.stroke();
 }
 
 let lastFrame = performance.now();

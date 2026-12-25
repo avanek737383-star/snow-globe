@@ -132,11 +132,23 @@ class SnowGlobeTests(unittest.TestCase):
                 self.assertAlmostEqual(0.55 - rise_for(v, term), peak, places=3)
         self.assertGreater(0.55 - rise_for(1.625, 0.215), 0.0)  # old: halfway
 
+    def test_no_highlight_arc_or_duplicate_photo(self):
+        # Andrew (Dec 24, 2026): the curved inner line (glass highlight
+        # arc) and the picture being in there twice (blurred cover copy
+        # peeking out at the top/sides) both go. Photo drawn once.
+        self.assertEqual(html.count("ctx.drawImage(familyPhoto"), 1)
+        for banned in ["blur(16px)", "coverW", "coverH", "shadowBlur",
+                       "R * 0.88, Math.PI * 1.05", "Glass rim + highlight"]:
+            self.assertNotIn(banned, html)
+        for s in ["drawn exactly once", "curved inner highlight arc was removed",
+                  "photoW = R * 2"]:
+            self.assertIn(s, html)
+
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.6.0")
-        self.assertIn("v1.6.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.7.0")
+        self.assertIn("v1.7.0", html)
 
 
 if __name__ == "__main__":
