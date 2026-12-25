@@ -84,7 +84,7 @@
     </div>
   </section>
 
-  <footer>Snow Globe v1.8.0 · always-on on the NUC · no ads, no accounts</footer>
+  <footer>Snow Globe v1.9.0 · always-on on the NUC · no ads, no accounts</footer>
 
 <script>
 "use strict";
@@ -188,14 +188,46 @@ function launchSpeedForRise(rise, term) {
 // angle across the upward hemisphere, speed varied per flake; the glass
 // collision in step() kills outward velocity at the edge and gravity/drag
 // take over from there.
-function burstVelocity(speed) {
-  const angle = -Math.PI / 2 + (Math.random() * 2 - 1) * 1.25; // random direction, upward fan
-  return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+// v1.9.0 fix (Andrew, Dec 24, 2026, screenshot at 3,129 flakes): the snow
+// started capping at 50% height after shaking a while. Two causes. (1)
+// The fan used to split the TOTAL speed, so a sideways-aimed flake kept
+// as little as 32% of its launch as upward speed and peaked halfway —
+// the fireworks angle was stealing the height v1.6.0 solved for. Now the
+// upward component is preserved exactly (vy = -upSpeed) and only the
+// sideways component is random, capped so a burst still reaches an edge
+// without slamming the glass low and losing its climb. (2) See
+// spawnFlakes: at the MAX_FLAKES ceiling new top flakes stopped entirely.
+function burstVelocity(upSpeed) {
+  const angle = (Math.random() * 2 - 1) * 1.25; // random direction, upward fan
+  const vx = Math.max(-1.1, Math.min(1.1, Math.tan(angle) * upSpeed));
+  return { vx, vy: -upSpeed };
 }
 function spawnFlakes(n, strength) {
   let spawned = 0;
-  while (spawned < n && flakes.length < MAX_FLAKES) {
-    const f = makeFlake();              // home slot spread across the snowfield
+  let recycle = null;  // settled flakes to reuse once the ceiling is hit
+  while (spawned < n) {
+    let f;
+    if (flakes.length < MAX_FLAKES) {
+      f = makeFlake();                  // home slot spread across the snowfield
+      flakes.push(f);
+    } else {
+      // v1.9.0: at the phone-safety ceiling, recycle settled flakes
+      // (invisible in the snowfield) as the new top flakes instead of
+      // spawning nothing. Before this, ~60 shakes filled the pool, new
+      // top snow stopped for good, and only the gentle settled lifts
+      // remained — capping at 50% no matter how hard Andrew shook.
+      // Recycling never caps the height: every shake still sends fresh
+      // snow all the way to the top, and the airborne count still
+      // climbs as settled flakes come back out.
+      if (!recycle) {
+        recycle = flakes.filter(g => g.settled && g.fade > 0)
+          .concat(flakes.filter(g => g.settled && g.fade <= 0));
+      }
+      f = recycle.pop();
+      if (!f) break;  // everything already airborne — globe is full of snow
+      const fresh = makeFlake();
+      f.x = fresh.x; f.homeX = fresh.x; f.layer = fresh.layer;
+    }
     f.y = groundY(f.x) - f.layer - Math.random() * 0.03;  // start at the bottom
     // (vx/vy set by burstVelocity below)
     // Peak just inside the top of the glass at this x (glass radius
@@ -205,11 +237,10 @@ function spawnFlakes(n, strength) {
     // the way up.
     const ceilingY = -Math.sqrt(Math.max(0.05, 0.90 * 0.90 - f.x * f.x));
     const peakY = ceilingY + Math.random() * 0.07;
-    const burst = burstVelocity(launchSpeedForRise(Math.max(0.2, f.y - peakY), f.term) * (0.75 + Math.random() * 0.55));
+    const burst = burstVelocity(launchSpeedForRise(Math.max(0.2, f.y - peakY), f.term) * (0.92 + Math.random() * 0.28));
     f.vx = burst.vx; f.vy = burst.vy;  // random direction, fireworks-style
     f.settled = false;
     f.fade = 0;
-    flakes.push(f);
     spawned++;
   }
   return spawned;

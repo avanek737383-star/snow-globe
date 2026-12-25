@@ -32,7 +32,7 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   little so they don't crest in a flat sheet; the old gentle launch
   peaked halfway), so the snowflake count keeps
   increasing shake after shake toward a generous phone-safety ceiling
-  (6,000; HUD shows the live airborne count — as flakes settle they are
+  (6,000, with settled flakes recycled as new top flakes once it is hit so the height never caps; HUD shows the live airborne count — as flakes settle they are
   subtracted from the total, since shaking is what adds more). Existing airborne flakes only feel a
   whisper of sideways turbulence and keep drifting down at their own
   terminal velocity. The enable-shake prompt is a compact centered card
@@ -53,6 +53,7 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   Awake/X overlay
 
 ## Changelog
+- v1.9.0 (2026-12-24): fixed snow capping at 50% height after shaking a while (Andrew's screenshot at 3,129 flakes): the fireworks fan was splitting total speed so sideways flakes lost their climb, and at the 6,000-flake ceiling new top flakes stopped entirely, leaving only gentle settled lifts. Upward speed is now preserved exactly (sideways burst capped), and settled flakes recycle as new top flakes at the ceiling so every shake still sends snow to the top.
 - v1.8.0 (2026-12-24): header clears the hub Awake/X pills (safe-area aware, compact centered title/subtitle); flakes burst out in random directions like fireworks instead of going straight up, then fall naturally when they hit an edge of the globe.
 - v1.7.0 (2026-12-24): removed the curved inner glass-highlight arc and the blurred duplicate photo behind the family picture; the photo is drawn once, fit to the full width of the glass.
 - v1.6.0 (2026-12-24): new flakes launch from the bottom all the way to the top of the glass instead of peaking halfway; launch speed solved from the drag model per flake.

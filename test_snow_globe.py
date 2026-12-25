@@ -155,11 +155,45 @@ class SnowGlobeTests(unittest.TestCase):
         self.assertNotIn("padding: 92px", html)
         self.assertNotIn("f.vx = (Math.random() - 0.5) * 0.10", html)
 
+    def test_top_snow_never_caps_at_halfway(self):
+        # Andrew (Dec 24, 2026, screenshot at 3,129 flakes): snow worked
+        # like wanted, then started capping at 50% height while shaking.
+        # Causes: (1) burstVelocity split TOTAL speed across the fireworks
+        # fan, so sideways flakes kept as little as 32% upward speed;
+        # (2) spawnFlakes no-opped at MAX_FLAKES, so after ~60 shakes no
+        # new top flakes ever spawned and only gentle settled lifts
+        # (median peak y~0.40, ~0% reaching the top half) remained.
+        for s in ["capping at 50%", "vy: -upSpeed", "recycle",
+                  "never caps the height", "Math.tan(angle) * upSpeed",
+                  "(0.92 + Math.random() * 0.28)"]:
+            self.assertIn(s, html)
+        for banned in ["(0.75 + Math.random() * 0.55)",
+                       "while (spawned < n && flakes.length < MAX_FLAKES)",
+                       "Math.sin(angle) * speed"]:
+            self.assertNotIn(banned, html)
+        # Simulate: with vy preserved, a solved top launch crests in the
+        # top half even at the widest fan angle (sideways is capped and
+        # does not subtract from vy).
+        import math
+        def rise_for(v, term):
+            return v / 2.4 - (term / 2.4) * math.log(1 + v / term)
+        def launch(rise, term):
+            v = 2.4 * rise + term
+            for _ in range(6):
+                f = v / 2.4 - (term / 2.4) * math.log(1 + v / term) - rise
+                v -= f / ((1 / 2.4) * (v / (v + term)))
+            return v
+        for term in (0.13, 0.215, 0.30):
+            v = launch(0.55 - (-0.865), term) * 0.92  # weakest new factor
+            self.assertLess(0.55 - rise_for(v, term), -0.5)
+            # Old fan at widest angle kept only cos(1.25)=32% upward:
+            self.assertGreater(0.55 - rise_for(v * math.cos(1.25), term), 0.0)
+
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.8.0")
-        self.assertIn("v1.8.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.9.0")
+        self.assertIn("v1.9.0", html)
 
 
 if __name__ == "__main__":
