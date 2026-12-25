@@ -18,19 +18,30 @@ class SnowGlobeTests(unittest.TestCase):
 
     def test_unlimited_shake(self):
         # Andrew (Dec 24, 2026): no one-shot lockout — shake unlimited,
-        # intensity/direction aware, more shake = more snow.
+        # amount only (direction made flakes cling to the sides),
+        # more shake = more snow, again and again.
         for s in ["stormEnergy", "MAX_STORM_ENERGY", "launchShare",
-                  "Side-to-side shake", "Up-and-down shake",
-                  "Toward-and-away shake", "whiteout", "stormName",
+                  "whiteout", "stormName",
                   "SHAKE_DEBOUNCE_MS", "% settled",
-                  "the more you shake, the more snow"]:
+                  "the more you shake, the more snow",
+                  "Anti-cling", "shake(mag / 16)"]:
             self.assertIn(s, html)
         for banned in ["wait for it to settle", "shakeBtn.disabled",
-                       "MIN_FALL_MS", "MAX_FALL_MS"]:
+                       "MIN_FALL_MS", "MAX_FALL_MS",
+                       "Side-to-side shake", "Up-and-down shake",
+                       "Toward-and-away shake", "lastShakeAxis",
+                       "side to side, up and down"]:
             self.assertNotIn(banned, html)
 
+    def test_landed_flakes_disappear(self):
+        # Andrew (Dec 24, 2026): when a flake lands at the bottom it
+        # disappears into the snowfield, like a real 3D globe.
+        for s in ["fade: 0", "f.fade = 1", "f.settled && f.fade <= 0",
+                  "disappear into it", "like a real"]:
+            self.assertIn(s, html)
+
     def test_scene_and_physics(self):
-        for s in ["groundY", "terminal", "swirl", "Snow Globe",
+        for s in ["groundY", "terminal", "flutter", "Snow Globe",
                   "wakeLock", "vibrate", "92px", "prefers-reduced-motion"]:
             self.assertIn(s, html)
 
@@ -52,8 +63,8 @@ class SnowGlobeTests(unittest.TestCase):
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.1.0")
-        self.assertIn("v1.1.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.2.0")
+        self.assertIn("v1.2.0", html)
 
 
 if __name__ == "__main__":

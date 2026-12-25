@@ -74,7 +74,7 @@
     </div>
   </section>
 
-  <footer>Snow Globe v1.1.0 · always-on on the NUC · no ads, no accounts</footer>
+  <footer>Snow Globe v1.2.0 · always-on on the NUC · no ads, no accounts</footer>
 
 <script>
 "use strict";
@@ -102,7 +102,6 @@ const MAX_STORM_ENERGY = 3.2;      // cap so physics stays pretty, not chaotic
 let W = 0, H = 0, CX = 0, CY = 0, R = 0;
 let state = "settled";             // "settled" | "falling" (never locks shaking)
 let stormEnergy = 0;               // accumulates with every shake, decays over time
-let lastShakeAxis = "mixed";
 let shakes = 0;
 let motionEnabled = false;
 let lastTriggerAt = 0;
@@ -135,7 +134,8 @@ for (let i = 0; i < FLAKE_COUNT; i++) {
     phase: Math.random() * Math.PI * 2,
     freq: 1.2 + Math.random() * 2.4,
     term: 0.13 + Math.random() * 0.17,   // terminal fall speed, units/sec
-    settled: true
+    settled: true,
+    fade: 0          // landed flakes fade into the snowfield and disappear
   });
 }
 
@@ -190,15 +190,14 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && state === "falling") keepAwake();
 });
 
-// Unlimited shaking (Andrew, Dec 24, 2026): every shake stirs the globe
-// more. Intensity and direction matter — side-to-side swirls the snow
-// sideways, up-and-down launches it upward, toward/away bursts it outward.
-// The more you shake, the more snow flies: stormEnergy accumulates, more
-// settled flakes get launched, and airborne flakes get boosted.
-function shake(strength, dirX, dirY, axis) {
+// Unlimited shaking, amount only (Andrew, Dec 24, 2026): direction-aware
+// impulses made flakes cling to the glass sides, so they are gone. Only how
+// much you shake matters — stormEnergy accumulates with every shake, a
+// bigger share of settled flakes launches, airborne flakes get an upward
+// boost, and repeated shaking keeps stirring up more snow.
+function shake(strength) {
   const s = Math.max(0.35, Math.min(2.2, strength || 1));
   stormEnergy = Math.min(MAX_STORM_ENERGY, stormEnergy + 0.55 * s);
-  lastShakeAxis = axis || "mixed";
   // Launch a share of settled flakes that grows with storm energy:
   // a gentle first shake lifts some, repeated hard shaking lifts nearly all.
   const launchShare = Math.min(0.98, 0.35 + stormEnergy * 0.28);
@@ -206,33 +205,21 @@ function shake(strength, dirX, dirY, axis) {
     if (f.settled) {
       if (Math.random() > launchShare) continue;
       f.settled = false;
+      f.fade = 0;
       if (f.y > groundY(f.x) - 0.02) f.y = groundY(f.x) - 0.02 - Math.random() * 0.05;
-      f.vx = (Math.random() - 0.5) * 0.7 * s;
-      f.vy = -(0.35 + Math.random() * 1.0) * s;
-    }
-    // Directional impulse, applied to everything airborne (new + old).
-    if (lastShakeAxis === "side") {
-      f.vx += (dirX || (Math.random() < 0.5 ? -1 : 1)) * (0.55 + Math.random() * 0.5) * s;
-      f.vy -= Math.random() * 0.35 * s;
-    } else if (lastShakeAxis === "vertical") {
-      f.vy -= (0.7 + Math.random() * 0.8) * s;
-      f.vx += (Math.random() - 0.5) * 0.45 * s;
-    } else if (lastShakeAxis === "depth") {
-      const d = Math.max(0.15, Math.hypot(f.x, f.y));
-      f.vx += (f.x / d) * 0.5 * s;
-      f.vy += (f.y / d) * 0.5 * s - 0.3 * s;
+      // Mostly straight up with a little random drift — never toward the glass.
+      f.vx = (Math.random() - 0.5) * 0.35 * s;
+      f.vy = -(0.45 + Math.random() * 1.05) * s;
     } else {
-      f.vx += (Math.random() - 0.5) * 0.6 * s + (dirX || 0) * 0.3;
-      f.vy -= Math.random() * 0.6 * s;
+      // Airborne boost from shake amount only: up, with sideways drift damped
+      // so flakes stay in the middle instead of clinging to the sides.
+      f.vx = f.vx * 0.82 + (Math.random() - 0.5) * 0.18 * s;
+      f.vy -= (0.25 + Math.random() * 0.55) * s;
     }
   }
   state = "falling";
   shakes++;
-  const axisText = lastShakeAxis === "side" ? "Side-to-side shake — snow swirling sideways!"
-    : lastShakeAxis === "vertical" ? "Up-and-down shake — snow launched upward!"
-    : lastShakeAxis === "depth" ? "Toward-and-away shake — snow bursting outward!"
-    : "Snowstorm! Keep shaking to stir it up more…";
-  setStatus(axisText + " (" + stormName() + ")");
+  setStatus("Snowstorm! Keep shaking to stir up more snow… (" + stormName() + ")");
   if (navigator.vibrate) navigator.vibrate(25);
   keepAwake();
   updateHud(performance.now() + 1000);
@@ -240,7 +227,7 @@ function shake(strength, dirX, dirY, axis) {
 }
 
 function finishSettling() {
-  for (const f of flakes) { f.settled = true; f.vx = 0; f.vy = 0; f.y = Math.min(f.y, groundY(f.x) - f.layer); }
+  for (const f of flakes) { f.settled = true; f.fade = 0; f.vx = 0; f.vy = 0; f.y = Math.min(f.y, groundY(f.x) - f.layer); }
   state = "settled";
   stormEnergy = 0;
   setStatus("All settled — shake your phone again!");
@@ -253,34 +240,41 @@ function step(dt, now) {
   stormEnergy = Math.max(0, stormEnergy - dt * 0.22);
   const t = now / 1000;
   for (const f of flakes) {
-    if (f.settled) continue;
+    if (f.settled) {
+      // Landed flakes sink into the snowfield and disappear, like a real
+      // 3D globe — no visible pile of dots sitting on the bottom.
+      if (f.fade > 0) f.fade = Math.max(0, f.fade - dt * 3.5);
+      continue;
+    }
     // Gravity with drag toward each flake's own terminal velocity.
     f.vy += (f.term * 2.4 - 2.4 * f.vy) * dt;
-    // Flutter + a gentle swirl around the globe center that decays.
-    f.vx += Math.sin(t * f.freq + f.phase) * 0.22 * dt;
-    const swirl = Math.min(1.6, stormEnergy);
-    f.vx += -f.y * 0.55 * swirl * dt;
-    f.vy += f.x * 0.18 * swirl * dt;
+    // Gentle flutter only — no swirl pushing flakes around the glass.
+    f.vx += Math.sin(t * f.freq + f.phase) * 0.12 * dt;
+    // Anti-cling: near the sides, ease flakes back toward the middle.
+    if (Math.abs(f.x) > 0.72) f.vx -= Math.sign(f.x) * (Math.abs(f.x) - 0.72) * 2.2 * dt;
     // A strong storm keeps flakes aloft longer instead of raining straight down.
     if (stormEnergy > 1.2) f.vy -= (stormEnergy - 1.2) * 0.18 * dt;
     f.vx *= Math.exp(-1.1 * dt);
     f.x += f.vx * dt;
     f.y += f.vy * dt;
-    // Stay inside the glass.
+    // Stay inside the glass without clinging to it: kill outward velocity
+    // and nudge back inward instead of sliding along the wall.
     const d = Math.hypot(f.x, f.y);
-    if (d > 0.965) {
+    if (d > 0.94) {
       const nx = f.x / d, ny = f.y / d;
-      f.x = nx * 0.965; f.y = ny * 0.965;
+      f.x = nx * 0.94; f.y = ny * 0.94;
       const dot = f.vx * nx + f.vy * ny;
-      if (dot > 0) { f.vx -= 1.5 * dot * nx; f.vy -= 1.5 * dot * ny; }
+      if (dot > 0) { f.vx -= dot * nx; f.vy -= dot * ny; }
+      f.vx -= nx * 0.25 * dt * 60 * 0.016;
+      f.vx *= 0.9;
     }
-    // Land on the snowfield.
+    // Land on the snowfield and disappear into it (fade handled above).
     const gy = groundY(f.x) - f.layer;
     if (f.vy > 0 && f.y >= gy) {
-      f.y = gy; f.vx = 0; f.vy = 0; f.settled = true;
+      f.y = gy; f.vx = 0; f.vy = 0; f.settled = true; f.fade = 1;
     }
   }
-  if (settledFraction() >= SETTLE_EPSILON && stormEnergy < 0.35) {
+  if (settledFraction() >= SETTLE_EPSILON && stormEnergy < 0.35 && flakes.every(f => f.fade <= 0)) {
     finishSettling();
   }
 }
@@ -411,13 +405,15 @@ function draw(now) {
   ctx.lineTo(px(1), py(1));
   ctx.closePath(); ctx.fill();
 
-  // Flakes: settled ones rest in the pile, airborne ones drift down.
+  // Flakes: airborne ones drift down; landed ones fade into the snowfield
+  // and disappear, so the bottom stays clean like a real 3D globe.
   for (const f of flakes) {
-    const a = f.settled ? 0.85 : 0.95;
-    ctx.globalAlpha = a;
+    if (f.settled && f.fade <= 0) continue;
+    ctx.globalAlpha = f.settled ? f.fade * 0.85 : 0.95;
     ctx.fillStyle = "#ffffff";
+    const sink = f.settled ? (1 - f.fade) * 0.02 : 0;
     ctx.beginPath();
-    ctx.arc(px(f.x), py(f.y), Math.max(0.8, f.r * R), 0, Math.PI * 2);
+    ctx.arc(px(f.x), py(f.y + sink), Math.max(0.8, f.r * R), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -443,8 +439,8 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // ---------- shake input ----------
-shakeBtn.addEventListener("click", () => shake(1.05, 0));
-canvas.addEventListener("click", () => shake(1.05, 0));
+shakeBtn.addEventListener("click", () => shake(1.05));
+canvas.addEventListener("click", () => shake(1.05));
 
 let lastGravity = null;
 function onMotion(e) {
@@ -468,16 +464,10 @@ function onMotion(e) {
   const now = performance.now();
   if (now - lastTriggerAt < SHAKE_DEBOUNCE_MS) return;
   lastTriggerAt = now;
-  // Shake awareness: which way is Andrew shaking?
-  const absX = Math.abs(ax), absY = Math.abs(ay), absZ = Math.abs(az);
-  let axis = "mixed";
-  if (absX >= absY && absX >= absZ) axis = "side";
-  else if (absY >= absX && absY >= absZ) axis = "vertical";
-  else if (absZ > absX && absZ > absY) axis = "depth";
-  const dirX = Math.max(-1, Math.min(1, ax / 18));
-  const dirY = Math.max(-1, Math.min(1, ay / 18));
-  // Intensity scales the storm: gentle shake = flurries, hard = whiteout.
-  shake(mag / 16, dirX, dirY, axis);
+  // Shake amount only — direction is ignored on purpose (it made flakes
+  // cling to the sides). Intensity scales the storm: gentle = flurries,
+  // hard and repeated = whiteout, more shake = more snow.
+  shake(mag / 16);
 }
 
 async function enableShake() {
@@ -493,7 +483,7 @@ async function enableShake() {
       motionEnabled = true;
     }
     permText.textContent = "Shake is on — give your phone a shake and watch the snow fly. " +
-      "Shake as much as you want — side to side, up and down, harder means more snow.";
+      "Shake as much as you want — the more you shake, the more snow flies.";
     enableBtn.textContent = "Shake enabled ✓";
     enableBtn.disabled = true;
     howBtn.classList.add("hidden"); howText.classList.add("hidden");
@@ -515,7 +505,7 @@ if (typeof DeviceMotionEvent !== "undefined" &&
   window.addEventListener("devicemotion", onMotion);
   motionEnabled = true;
   permText.textContent = "Shake is on — give your phone a shake and watch the snow fly. " +
-    "Shake as much as you want — side to side, up and down, harder means more snow.";
+    "Shake as much as you want — the more you shake, the more snow flies.";
   enableBtn.textContent = "Shake enabled ✓";
   enableBtn.disabled = true;
 }
