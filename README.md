@@ -7,9 +7,13 @@ a snow globe that prompts for permission to shake the phone, virtual snow
 in a nice shape. Originally you could only shake again once the snow died
 down; Andrew changed his mind the same evening (see v1.1.0).
 
-- **Glass globe scene (v1.5.0, cleaned up v1.7.0)**: a real photo of the
-  five Van Eks inside the globe (Andrew's pick, Dec 24, 2026, replacing
-  the cabin drawing) — drawn exactly once, fit to the full width of the
+- **Glass globe scene (v1.5.0, cleaned up v1.7.0, snow-ified v1.10.0)**:
+  a real photo of the five Van Eks inside the globe (Andrew's pick,
+  Dec 24, 2026, replacing the cabin drawing), snow-ified Christmas
+  morning Dec 25, 2026 in two iterative passes with Andrew — string
+  lights, warm golden glow, and settled snow on hair/shoulders, then
+  snow turned up about 50% everywhere because the family woke up to an
+  actual white Christmas — drawn exactly once, fit to the full width of the
   glass so all five stay visible, snow falls in front, snowfield mound
   at the bottom, wooden base with a "Van Ek Family" brass plaque. No
   blurred second copy behind it and no curved glass-highlight arc:
@@ -53,6 +57,14 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   Awake/X overlay
 
 ## Changelog
+- v1.10.0 (2026-12-25): snow-ified family-photo background for Christmas
+  morning. Iterative development with Andrew: plain family photo first,
+  then string lights across the top, a warm golden candlelight glow, and
+  settled snow on everyone's hair and shoulders, then snow increased
+  about 50% everywhere (falling, settled, trees, and ground) because
+  Dec 25, 2026 was an actual white Christmas. Andrew picked the final
+  image ("that's epic") as the globe background before recording a
+  Christmas post shaking it. Metadata-stripped JPEG, same framing.
 - v1.9.0 (2026-12-24): fixed snow capping at 50% height after shaking a while (Andrew's screenshot at 3,129 flakes): the fireworks fan was splitting total speed so sideways flakes lost their climb, and at the 6,000-flake ceiling new top flakes stopped entirely, leaving only gentle settled lifts. Upward speed is now preserved exactly (sideways burst capped), and settled flakes recycle as new top flakes at the ceiling so every shake still sends snow to the top.
 - v1.8.0 (2026-12-24): header clears the hub Awake/X pills (safe-area aware, compact centered title/subtitle); flakes burst out in random directions like fireworks instead of going straight up, then fall naturally when they hit an edge of the globe.
 - v1.7.0 (2026-12-24): removed the curved inner glass-highlight arc and the blurred duplicate photo behind the family picture; the photo is drawn once, fit to the full width of the glass.

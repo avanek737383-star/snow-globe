@@ -192,8 +192,8 @@ class SnowGlobeTests(unittest.TestCase):
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.9.0")
-        self.assertIn("v1.9.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.10.0")
+        self.assertIn("v1.10.0", html)
 
 
 if __name__ == "__main__":
