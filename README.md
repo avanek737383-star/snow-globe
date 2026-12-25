@@ -53,6 +53,7 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   Awake/X overlay
 
 ## Changelog
+- v1.8.0 (2026-12-24): header clears the hub Awake/X pills (safe-area aware, compact centered title/subtitle); flakes burst out in random directions like fireworks instead of going straight up, then fall naturally when they hit an edge of the globe.
 - v1.7.0 (2026-12-24): removed the curved inner glass-highlight arc and the blurred duplicate photo behind the family picture; the photo is drawn once, fit to the full width of the glass.
 - v1.6.0 (2026-12-24): new flakes launch from the bottom all the way to the top of the glass instead of peaking halfway; launch speed solved from the drag model per flake.
 - v1.5.0 (2026-12-24): Van Ek family photo of all five inside the globe instead of the cabin drawing, snow in front; settled flakes subtract from the snowflake total.

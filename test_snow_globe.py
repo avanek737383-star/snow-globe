@@ -23,8 +23,8 @@ class SnowGlobeTests(unittest.TestCase):
         for s in ["stormEnergy", "MAX_STORM_ENERGY", "launchBudget",
                   "whiteout", "stormName",
                   "SHAKE_DEBOUNCE_MS", "% settled",
-                  "every shake brings out more snow",
-                  "Anti-cling", "shake(mag / 16)"]:
+                  "every shake bursts out more snow",
+                  "anti-cling", "shake(mag / 16)"]:
             self.assertIn(s, html)
         for banned in ["wait for it to settle", "shakeBtn.disabled",
                        "MIN_FALL_MS", "MAX_FALL_MS",
@@ -42,7 +42,7 @@ class SnowGlobeTests(unittest.TestCase):
         for s in ["spawnFlakes", "MAX_FLAKES", "flakeCount",
                   "not every flake goes up", "no upward boost, ever",
                   "count grows toward infinity", "come up from the bottom",
-                  "Math.pow(Math.random(), 1.7)"]:
+                  "Math.pow(Math.random(), 1.4)"]:
             self.assertIn(s, html)
         # The only vy decrement left is the glass-collision velocity kill.
         self.assertEqual(html.count("f.vy -="), 1)
@@ -69,7 +69,7 @@ class SnowGlobeTests(unittest.TestCase):
 
     def test_scene_and_physics(self):
         for s in ["groundY", "terminal", "flutter", "Snow Globe",
-                  "wakeLock", "vibrate", "92px", "prefers-reduced-motion"]:
+                  "wakeLock", "vibrate", "env(safe-area-inset-top)", "prefers-reduced-motion"]:
             self.assertIn(s, html)
 
     def test_js_syntax(self):
@@ -144,11 +144,22 @@ class SnowGlobeTests(unittest.TestCase):
                   "photoW = R * 2"]:
             self.assertIn(s, html)
 
+    def test_fireworks_dispersal_and_header(self):
+        # Andrew (Dec 24, 2026): header issues + flakes randomly disperse
+        # like fireworks instead of going straight up, then fall naturally
+        # at an edge of the globe.
+        for s in ["burstVelocity", "random direction", "Fireworks dispersal",
+                  "Hit an edge: outward motion dies",
+                  "max(7rem, calc(env(safe-area-inset-top) + 4.75rem))"]:
+            self.assertIn(s, html)
+        self.assertNotIn("padding: 92px", html)
+        self.assertNotIn("f.vx = (Math.random() - 0.5) * 0.10", html)
+
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.7.0")
-        self.assertIn("v1.7.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.8.0")
+        self.assertIn("v1.8.0", html)
 
 
 if __name__ == "__main__":

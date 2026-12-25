@@ -14,11 +14,11 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     background: radial-gradient(120% 90% at 50% 0%, #16283f 0%, #0b1626 55%, #060d18 100%);
     color: #eef4fb; min-height: 100dvh;
-    padding: 92px 16px calc(20px + env(safe-area-inset-bottom));
+    padding: max(7rem, calc(env(safe-area-inset-top) + 4.75rem)) 16px calc(20px + env(safe-area-inset-bottom));
     display: flex; flex-direction: column; align-items: center;
   }
-  h1 { margin: 0; font-size: 1.7rem; letter-spacing: .02em; }
-  .sub { margin: 4px 0 10px; color: #a9bfd6; font-size: .95rem; text-align: center; }
+  h1 { margin: 0; font-size: 1.45rem; letter-spacing: .02em; text-align: center; }
+  .sub { margin: 2px auto 8px; max-width: 38ch; color: #a9bfd6; font-size: .88rem; line-height: 1.3; text-align: center; }
   #stage { width: min(94vw, 560px); }
   canvas { width: 100%; display: block; touch-action: manipulation; cursor: pointer; }
   .card {
@@ -58,9 +58,7 @@
 </head>
 <body>
   <h1>🔮 Snow Globe</h1>
-  <p class="sub">Shake your phone and watch the snow fall.<br>
-  Shake as much as you want — every shake brings out more snow,<br>
-  and the flakes already falling just keep drifting down.</p>
+  <p class="sub">Shake as much as you want — every shake bursts out more snow.</p>
 
   <section class="card" id="permCard">
     <p id="permText">Allow motion access so shaking your phone shakes the globe.
@@ -86,7 +84,7 @@
     </div>
   </section>
 
-  <footer>Snow Globe v1.7.0 · always-on on the NUC · no ads, no accounts</footer>
+  <footer>Snow Globe v1.8.0 · always-on on the NUC · no ads, no accounts</footer>
 
 <script>
 "use strict";
@@ -184,12 +182,22 @@ function launchSpeedForRise(rise, term) {
   }
   return v;
 }
+// Fireworks dispersal (Andrew, Dec 24, 2026): flakes should not just go
+// straight up — each one bursts out in a random direction like a firework,
+// then falls naturally once it reaches an edge of the globe. Random fan
+// angle across the upward hemisphere, speed varied per flake; the glass
+// collision in step() kills outward velocity at the edge and gravity/drag
+// take over from there.
+function burstVelocity(speed) {
+  const angle = -Math.PI / 2 + (Math.random() * 2 - 1) * 1.25; // random direction, upward fan
+  return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+}
 function spawnFlakes(n, strength) {
   let spawned = 0;
   while (spawned < n && flakes.length < MAX_FLAKES) {
     const f = makeFlake();              // home slot spread across the snowfield
     f.y = groundY(f.x) - f.layer - Math.random() * 0.03;  // start at the bottom
-    f.vx = (Math.random() - 0.5) * 0.10;
+    // (vx/vy set by burstVelocity below)
     // Peak just inside the top of the glass at this x (glass radius
     // 0.94 in step(); aim at 0.90 so flakes crest at the top without
     // clinging to it), varied by up to 0.07 so the crest looks
@@ -197,7 +205,8 @@ function spawnFlakes(n, strength) {
     // the way up.
     const ceilingY = -Math.sqrt(Math.max(0.05, 0.90 * 0.90 - f.x * f.x));
     const peakY = ceilingY + Math.random() * 0.07;
-    f.vy = -launchSpeedForRise(Math.max(0.2, f.y - peakY), f.term);  // all the way to the top
+    const burst = burstVelocity(launchSpeedForRise(Math.max(0.2, f.y - peakY), f.term) * (0.75 + Math.random() * 0.55));
+    f.vx = burst.vx; f.vy = burst.vy;  // random direction, fireworks-style
     f.settled = false;
     f.fade = 0;
     flakes.push(f);
@@ -288,10 +297,10 @@ function shake(strength) {
       f.settled = false;
       f.fade = 0;
       if (f.y > groundY(f.x) - 0.02) f.y = groundY(f.x) - 0.02 - Math.random() * 0.05;
-      f.vx = (Math.random() - 0.5) * 0.22 * s;
-      // Gentle, varied lift: most flakes rise a little, a few rise higher,
-      // none rocket to the top of the glass.
-      f.vy = -(0.25 + Math.pow(Math.random(), 1.7) * 0.95) * Math.min(s, 1.3);
+      // Fireworks burst: random direction per flake, varied speed —
+      // most rise a little, a few fly to an edge, then fall naturally.
+      const burst = burstVelocity((0.35 + Math.pow(Math.random(), 1.4) * 1.5) * Math.min(s, 1.3));
+      f.vx = burst.vx; f.vy = burst.vy;
     } else {
       // Already falling: no upward boost, ever. Just a tiny sideways
       // stir while gravity keeps doing its thing.
@@ -336,9 +345,10 @@ function step(dt, now) {
     f.vy += (f.term * 2.4 - 2.4 * f.vy) * dt;
     // Gentle flutter only — no swirl pushing flakes around the glass.
     f.vx += Math.sin(t * f.freq + f.phase) * 0.12 * dt;
-    // Anti-cling: near the sides, ease flakes back toward the middle.
-    if (Math.abs(f.x) > 0.72) f.vx -= Math.sign(f.x) * (Math.abs(f.x) - 0.72) * 2.2 * dt;
-    f.vx *= Math.exp(-1.1 * dt);
+    // Only a whisper of anti-cling right at the glass, so a fireworks
+    // burst can actually reach an edge before falling naturally.
+    if (Math.abs(f.x) > 0.88) f.vx -= Math.sign(f.x) * (Math.abs(f.x) - 0.88) * 1.2 * dt;
+    f.vx *= Math.exp(-0.55 * dt);
     f.x += f.vx * dt;
     f.y += f.vy * dt;
     // Stay inside the glass without clinging to it: kill outward velocity
@@ -348,6 +358,8 @@ function step(dt, now) {
       const nx = f.x / d, ny = f.y / d;
       f.x = nx * 0.94; f.y = ny * 0.94;
       const dot = f.vx * nx + f.vy * ny;
+      // Hit an edge: outward motion dies, then it falls naturally
+      // along/down from the glass instead of clinging or bouncing.
       if (dot > 0) { f.vx -= dot * nx; f.vy -= dot * ny; }
       f.vx -= nx * 0.25 * dt * 60 * 0.016;
       f.vx *= 0.9;
