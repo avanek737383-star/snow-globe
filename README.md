@@ -21,7 +21,11 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   upward again — that looked unnatural. Each shake gently lifts a fresh
   batch of settled flakes to varied, mostly low heights and brings out
   brand-new flakes that come up from the bottom snowfield (v1.4.0; they
-  used to reappear suspended near the top), so the snowflake count keeps
+  used to reappear suspended near the top) and launch all the way to
+  the top of the glass (v1.6.0 — launch speed solved from the drag
+  model per flake, peaking just inside the top at its own x, varied a
+  little so they don't crest in a flat sheet; the old gentle launch
+  peaked halfway), so the snowflake count keeps
   increasing shake after shake toward a generous phone-safety ceiling
   (6,000; HUD shows the live airborne count — as flakes settle they are
   subtracted from the total, since shaking is what adds more). Existing airborne flakes only feel a
@@ -44,6 +48,7 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   Awake/X overlay
 
 ## Changelog
+- v1.6.0 (2026-12-24): new flakes launch from the bottom all the way to the top of the glass instead of peaking halfway; launch speed solved from the drag model per flake.
 - v1.5.0 (2026-12-24): Van Ek family photo of all five inside the globe instead of the cabin drawing, snow in front; settled flakes subtract from the snowflake total.
 - v1.4.0 (2026-12-24): new flakes rise up from the bottom snowfield instead of reappearing near the top; enable-shake text box shrunk, centered, and moved above the globe so enabling needs no scroll.
 - v1.3.0 (2026-12-24): natural-globe physics — existing flakes never boosted to the top, gentle varied lift, every shake spawns more flakes so the count keeps growing.

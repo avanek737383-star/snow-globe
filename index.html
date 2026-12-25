@@ -86,7 +86,7 @@
     </div>
   </section>
 
-  <footer>Snow Globe v1.5.0 · always-on on the NUC · no ads, no accounts</footer>
+  <footer>Snow Globe v1.6.0 · always-on on the NUC · no ads, no accounts</footer>
 
 <script>
 "use strict";
@@ -163,17 +163,41 @@ for (let i = 0; i < FLAKE_COUNT; i++) flakes.push(makeFlake());
 // phone never melts), instead of the same flakes rocketing to the top.
 // Andrew (Dec 24, 2026): new flakes come up from the bottom — they start
 // in the snowfield and rise into the globe, instead of reappearing up
-// near the top. Each gets a gentle, varied upward launch (most rise a
-// little, a few rise higher, none rocket to the top of the glass), then
-// gravity and drag take over and they drift back down.
+// near the top. Andrew (later Dec 24, 2026): the new ones should go all
+// the way to the top, not just halfway before falling back down. The
+// old gentle launch lost most of its speed to drag (peak rise only
+// ~0.1-0.5 of the globe), so each new flake now gets a launch speed
+// solved from the actual drag model below to peak just inside the top
+// of the glass at its own x — all the way up, varied a little so they
+// don't all slam the glass in a sheet, then they drift back down.
+// Settled flakes lifted by a shake and flakes already falling keep
+// their gentler behavior; this top launch is for the new flakes.
+// Drag model in step(): dvy/dt = 2.4 * (term - vy). For launch speed
+// V upward, peak rise = V/2.4 - (term/2.4) * ln(1 + V/term).
+// Solve that for V given the rise we want (Newton, a few iterations).
+function launchSpeedForRise(rise, term) {
+  let v = 2.4 * rise + term;  // close first guess
+  for (let i = 0; i < 6; i++) {
+    const f = v / 2.4 - (term / 2.4) * Math.log(1 + v / term) - rise;
+    const df = (1 / 2.4) * (v / (v + term));
+    v -= f / df;
+  }
+  return v;
+}
 function spawnFlakes(n, strength) {
-  const s = Math.min(strength || 1, 1.25);
   let spawned = 0;
   while (spawned < n && flakes.length < MAX_FLAKES) {
     const f = makeFlake();              // home slot spread across the snowfield
     f.y = groundY(f.x) - f.layer - Math.random() * 0.03;  // start at the bottom
-    f.vx = (Math.random() - 0.5) * 0.14;
-    f.vy = -(0.30 + Math.pow(Math.random(), 1.55) * 1.0) * s;  // rise from the bottom
+    f.vx = (Math.random() - 0.5) * 0.10;
+    // Peak just inside the top of the glass at this x (glass radius
+    // 0.94 in step(); aim at 0.90 so flakes crest at the top without
+    // clinging to it), varied by up to 0.07 so the crest looks
+    // natural instead of a flat ceiling. rise from the bottom, all
+    // the way up.
+    const ceilingY = -Math.sqrt(Math.max(0.05, 0.90 * 0.90 - f.x * f.x));
+    const peakY = ceilingY + Math.random() * 0.07;
+    f.vy = -launchSpeedForRise(Math.max(0.2, f.y - peakY), f.term);  // all the way to the top
     f.settled = false;
     f.fade = 0;
     flakes.push(f);
@@ -274,7 +298,8 @@ function shake(strength) {
       f.vx += (Math.random() - 0.5) * 0.05 * s;
     }
   }
-  // More snow comes out with every shake, rising up from the bottom —
+  // More snow comes out with every shake, rising up from the bottom
+  // all the way to the top —
   // count grows toward infinity (MAX_FLAKES is only a phone-safety ceiling).
   spawnFlakes(Math.round((35 + 55 * s) * (reduced ? 0.6 : 1)), s);
   state = "falling";

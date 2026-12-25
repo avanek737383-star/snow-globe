@@ -104,11 +104,39 @@ class SnowGlobeTests(unittest.TestCase):
         with open(photo, "rb") as fh:
             self.assertEqual(fh.read(2), b"\xff\xd8")  # JPEG magic
 
+    def test_new_flakes_reach_the_top(self):
+        # Andrew (Dec 24, 2026): new flakes should go all the way to
+        # the top, not just halfway before falling back down. Launch
+        # speed is solved from the drag model so each new flake peaks
+        # just inside the top of the glass at its own x.
+        for s in ["launchSpeedForRise", "all the way to the top",
+                  "ceilingY", "0.90 * 0.90 - f.x * f.x",
+                  "peakY = ceilingY + Math.random() * 0.07"]:
+            self.assertIn(s, html)
+        self.assertNotIn("Math.pow(Math.random(), 1.55)", html)
+        # Simulate the drag model: solved launch must crest near the
+        # top (y ~ -0.90..-0.83 at center) from the snowfield (~0.55),
+        # where the old max launch (~1.6) peaked halfway (~0.07).
+        import math
+        def rise_for(v, term):
+            return v / 2.4 - (term / 2.4) * math.log(1 + v / term)
+        def launch(rise, term):
+            v = 2.4 * rise + term
+            for _ in range(6):
+                f = v / 2.4 - (term / 2.4) * math.log(1 + v / term) - rise
+                v -= f / ((1 / 2.4) * (v / (v + term)))
+            return v
+        for term in (0.13, 0.215, 0.30):
+            for peak in (-0.90, -0.865, -0.83):
+                v = launch(0.55 - peak, term)
+                self.assertAlmostEqual(0.55 - rise_for(v, term), peak, places=3)
+        self.assertGreater(0.55 - rise_for(1.625, 0.215), 0.0)  # old: halfway
+
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.5.0")
-        self.assertIn("v1.5.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.6.0")
+        self.assertIn("v1.6.0", html)
 
 
 if __name__ == "__main__":
