@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snow Globe</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b1626">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: radial-gradient(120% 90% at 50% 0%, #16283f 0%, #0b1626 55%, #060d18 100%);
+    color: #eef4fb; min-height: 100dvh;
+    padding: 92px 16px calc(20px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: center;
+  }
+  h1 { margin: 0; font-size: 1.7rem; letter-spacing: .02em; }
+  .sub { margin: 4px 0 10px; color: #a9bfd6; font-size: .95rem; text-align: center; }
+  #stage { width: min(94vw, 560px); }
+  canvas { width: 100%; display: block; touch-action: manipulation; cursor: pointer; }
+  .card {
+    width: min(94vw, 560px); margin-top: 12px; padding: 14px 16px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 16px;
+  }
+  .card p { margin: 0 0 10px; color: #c9d9ea; line-height: 1.45; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  button {
+    appearance: none; border: 0; border-radius: 999px; padding: 12px 20px;
+    font-size: 1rem; font-weight: 650; cursor: pointer;
+    background: #7cc4ff; color: #06233d;
+  }
+  button.secondary { background: rgba(255,255,255,.12); color: #eef4fb; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #status { font-weight: 650; margin: 0 0 8px; }
+  .bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+  #fill { height: 100%; width: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #bfe3ff, #ffffff); transition: width .25s linear; }
+  .meta { display: flex; justify-content: space-between; color: #a9bfd6;
+    font-size: .88rem; margin-top: 8px; }
+  footer { color: #71879e; font-size: .82rem; margin-top: 14px; text-align: center; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <h1>🔮 Snow Globe</h1>
+  <p class="sub">Shake your phone and watch the snow fall.<br>
+  You can only shake again once it has all settled.</p>
+
+  <div id="stage"><canvas id="globe" aria-label="Virtual snow globe. Tap to shake when the snow has settled."></canvas></div>
+
+  <section class="card" id="permCard">
+    <p id="permText">To shake the globe by shaking your phone, allow motion access.
+    On iPhone, Safari will ask for Motion &amp; Orientation permission when you tap the button —
+    that prompt is expected, and it only lets this page feel the shake.</p>
+    <div class="row">
+      <button id="enableBtn" type="button">Enable shake</button>
+      <button id="howBtn" class="secondary hidden" type="button">How to fix</button>
+    </div>
+    <p id="howText" class="hidden" style="margin-top:10px">Motion access was denied or is unavailable.
+    On iPhone: Settings → Safari → Motion &amp; Orientation Access, turn it on, then reload this page.
+    Until then, tapping the globe or the Shake button works just the same.</p>
+  </section>
+
+  <section class="card" aria-live="polite">
+    <p id="status">All settled — shake your phone!</p>
+    <div class="bar"><div id="fill"></div></div>
+    <div class="meta"><span id="settledLabel">100% settled</span><span id="shakeCount">Shakes: 0</span></div>
+    <div class="row" style="margin-top:12px">
+      <button id="shakeBtn" type="button">Shake the globe</button>
+    </div>
+  </section>
+
+  <footer>Snow Globe v1.0.0 · always-on on the NUC · no ads, no accounts</footer>
+
+<script>
+"use strict";
+const canvas = document.getElementById("globe");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+const fillEl = document.getElementById("fill");
+const settledLabel = document.getElementById("settledLabel");
+const shakeCountEl = document.getElementById("shakeCount");
+const shakeBtn = document.getElementById("shakeBtn");
+const enableBtn = document.getElementById("enableBtn");
+const permCard = document.getElementById("permCard");
+const permText = document.getElementById("permText");
+const howBtn = document.getElementById("howBtn");
+const howText = document.getElementById("howText");
+
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FLAKE_COUNT = reduced ? 380 : 680;
+const SETTLE_EPSILON = 0.995;      // fraction settled that counts as died down
+const MIN_FALL_MS = 2500;          // never re-arm instantly
+const MAX_FALL_MS = 30000;         // hard cap so it can never lock forever
+const SHAKE_THRESHOLD = 16;        // m/s^2 of linear acceleration
+
+let W = 0, H = 0, CX = 0, CY = 0, R = 0;
+let state = "settled";             // "settled" | "falling"
+let fallStartedAt = 0;
+let shakes = 0;
+let motionEnabled = false;
+let lastTriggerAt = 0;
+let lastStatusAt = 0;
+let wakeLock = null;
+
+// Deterministic pseudo-random for stars so the scene is stable.
+function seeded(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+const stars = Array.from({length: 90}, (_, i) => ({
+  x: seeded(i + 1) * 2 - 1, y: seeded(i + 101) * 1.15 - 0.95,
+  r: 0.004 + seeded(i + 201) * 0.008, tw: seeded(i + 301) * Math.PI * 2
+}));
+
+// Snow surface height (normalized globe coords, y down, circle radius 1):
+// a gentle mound in the middle, lower at the glass edges.
+function groundY(x) {
+  return 0.62 - 0.09 * Math.exp(-Math.pow(x / 0.42, 2));
+}
+
+const flakes = [];
+for (let i = 0; i < FLAKE_COUNT; i++) {
+  // Spread home slots across the snowfield, denser near the middle.
+  const u = (Math.random() + Math.random() + Math.random()) / 3; // 0..1 bell
+  const x = (u * 2 - 1) * 0.80;
+  const layer = Math.random() * 0.055;
+  flakes.push({
+    x, y: groundY(x) - layer, homeX: x, layer,
+    vx: 0, vy: 0,
+    r: 0.006 + Math.pow(Math.random(), 2) * 0.016,
+    phase: Math.random() * Math.PI * 2,
+    freq: 1.2 + Math.random() * 2.4,
+    term: 0.13 + Math.random() * 0.17,   // terminal fall speed, units/sec
+    settled: true
+  });
+}
+
+function resize() {
+  const stageW = document.getElementById("stage").clientWidth;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = stageW; H = Math.round(stageW * 1.18);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  CX = W / 2; CY = H * 0.44; R = Math.min(W * 0.46, H * 0.40);
+}
+window.addEventListener("resize", resize);
+resize();
+
+function settledFraction() {
+  let n = 0;
+  for (const f of flakes) if (f.settled) n++;
+  return n / flakes.length;
+}
+
+function setStatus(text) { statusEl.textContent = text; }
+
+function updateHud(now) {
+  if (now - lastStatusAt < 140) return;
+  lastStatusAt = now;
+  const frac = settledFraction();
+  const pct = Math.round(frac * 100);
+  fillEl.style.width = pct + "%";
+  settledLabel.textContent = pct + "% settled";
+  shakeCountEl.textContent = "Shakes: " + shakes;
+}
+
+async function keepAwake() {
+  try {
+    if ("wakeLock" in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    }
+  } catch (e) { /* wake lock is a nicety, never a blocker */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state === "falling") keepAwake();
+});
+
+// The one and only way snow gets airborne. Locked out while falling:
+// Andrew's rule — you can only shake again once the snow has died down.
+function shake(strength, dirX) {
+  if (state === "falling") {
+    setStatus("Snow is still falling — wait for it to settle, then shake again.");
+    return false;
+  }
+  const s = Math.max(0.75, Math.min(1.6, strength || 1));
+  for (const f of flakes) {
+    if (Math.random() < 0.04) continue; // a few flakes stay put, like a real globe
+    f.settled = false;
+    f.vx = (Math.random() - 0.5) * 0.85 * s + (dirX || 0) * 0.25;
+    f.vy = -(0.45 + Math.random() * 1.15) * s;
+    if (f.y > groundY(f.x) - 0.02) f.y = groundY(f.x) - 0.02 - Math.random() * 0.05;
+  }
+  state = "falling";
+  fallStartedAt = performance.now();
+  shakes++;
+  shakeBtn.disabled = true;
+  shakeBtn.textContent = "Snow is falling…";
+  setStatus("Snowstorm! Watch it settle…");
+  if (navigator.vibrate) navigator.vibrate(35);
+  keepAwake();
+  updateHud(performance.now() + 1000);
+  return true;
+}
+
+function finishSettling() {
+  for (const f of flakes) { f.settled = true; f.vx = 0; f.vy = 0; f.y = Math.min(f.y, groundY(f.x) - f.layer); }
+  state = "settled";
+  shakeBtn.disabled = false;
+  shakeBtn.textContent = "Shake the globe";
+  setStatus("All settled — shake your phone again!");
+  if (navigator.vibrate) navigator.vibrate(20);
+  updateHud(performance.now() + 1000);
+}
+
+function step(dt, now) {
+  if (state !== "falling") return;
+  const t = now / 1000;
+  for (const f of flakes) {
+    if (f.settled) continue;
+    // Gravity with drag toward each flake's own terminal velocity.
+    f.vy += (f.term * 2.4 - 2.4 * f.vy) * dt;
+    // Flutter + a gentle swirl around the globe center that decays.
+    f.vx += Math.sin(t * f.freq + f.phase) * 0.22 * dt;
+    const swirl = Math.max(0, 1 - (now - fallStartedAt) / 4500);
+    f.vx += -f.y * 0.55 * swirl * dt;
+    f.vy += f.x * 0.18 * swirl * dt;
+    f.vx *= Math.exp(-1.1 * dt);
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    // Stay inside the glass.
+    const d = Math.hypot(f.x, f.y);
+    if (d > 0.965) {
+      const nx = f.x / d, ny = f.y / d;
+      f.x = nx * 0.965; f.y = ny * 0.965;
+      const dot = f.vx * nx + f.vy * ny;
+      if (dot > 0) { f.vx -= 1.5 * dot * nx; f.vy -= 1.5 * dot * ny; }
+    }
+    // Land on the snowfield.
+    const gy = groundY(f.x) - f.layer;
+    if (f.vy > 0 && f.y >= gy) {
+      f.y = gy; f.vx = 0; f.vy = 0; f.settled = true;
+    }
+  }
+  const elapsed = now - fallStartedAt;
+  if ((elapsed > MIN_FALL_MS && settledFraction() >= SETTLE_EPSILON) || elapsed > MAX_FALL_MS) {
+    finishSettling();
+  }
+}
+
+// ---------- drawing ----------
+function px(x) { return CX + x * R; }
+function py(y) { return CY + y * R; }
+
+function tree(x, baseY, h, tone) {
+  ctx.fillStyle = tone;
+  for (let i = 0; i < 3; i++) {
+    const w = h * (0.42 - i * 0.10), y0 = baseY - h * i * 0.26, y1 = y0 - h * 0.46;
+    ctx.beginPath();
+    ctx.moveTo(px(x - w / 2), py(y0)); ctx.lineTo(px(x + w / 2), py(y0)); ctx.lineTo(px(x), py(y1));
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.beginPath(); ctx.arc(px(x), py(baseY - h * 0.98), R * 0.016, 0, Math.PI * 2); ctx.fill();
+}
+
+function draw(now) {
+  ctx.clearRect(0, 0, W, H);
+  const t = now / 1000;
+
+  // Wooden base under the glass.
+  const baseTop = CY + R * 0.88, baseH = R * 0.34;
+  const grad = ctx.createLinearGradient(0, baseTop, 0, baseTop + baseH);
+  grad.addColorStop(0, "#8a5a33"); grad.addColorStop(0.5, "#6e4525"); grad.addColorStop(1, "#4c2e17");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(CX - R * 0.62, baseTop);
+  ctx.lineTo(CX + R * 0.62, baseTop);
+  ctx.lineTo(CX + R * 0.78, baseTop + baseH);
+  ctx.lineTo(CX - R * 0.78, baseTop + baseH);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#d9b36a";
+  const plaqueW = R * 0.72, plaqueH = baseH * 0.42;
+  ctx.beginPath();
+  ctx.roundRect(CX - plaqueW / 2, baseTop + baseH * 0.34, plaqueW, plaqueH, plaqueH / 2);
+  ctx.fill();
+  ctx.fillStyle = "#4c2e17";
+  ctx.font = "600 " + Math.max(11, R * 0.085) + "px Georgia, serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("Snow Globe", CX, baseTop + baseH * 0.34 + plaqueH / 2 + 1);
+
+  // Glass interior.
+  ctx.save();
+  ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.clip();
+  const sky = ctx.createLinearGradient(0, CY - R, 0, CY + R);
+  sky.addColorStop(0, "#0d2140"); sky.addColorStop(0.55, "#1d3a5f"); sky.addColorStop(1, "#33517a");
+  ctx.fillStyle = sky; ctx.fillRect(CX - R, CY - R, R * 2, R * 2);
+
+  for (const s of stars) {
+    if (Math.hypot(s.x, s.y) > 0.97) continue;
+    ctx.globalAlpha = 0.45 + 0.4 * Math.abs(Math.sin(t * 0.8 + s.tw));
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(px(s.x), py(s.y), Math.max(0.7, s.r * R), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Moon with a soft halo.
+  const moon = ctx.createRadialGradient(px(0.52), py(-0.58), R * 0.02, px(0.52), py(-0.58), R * 0.30);
+  moon.addColorStop(0, "rgba(255,246,214,.95)"); moon.addColorStop(0.35, "rgba(255,246,214,.35)");
+  moon.addColorStop(1, "rgba(255,246,214,0)");
+  ctx.fillStyle = moon; ctx.fillRect(CX - R, CY - R, R * 2, R * 2);
+  ctx.fillStyle = "#fff3cf";
+  ctx.beginPath(); ctx.arc(px(0.52), py(-0.58), R * 0.085, 0, Math.PI * 2); ctx.fill();
+
+  // Distant hills.
+  ctx.fillStyle = "#274a6e";
+  ctx.beginPath();
+  ctx.moveTo(px(-1), py(0.55));
+  ctx.quadraticCurveTo(px(-0.45), py(0.08), px(0.05), py(0.42));
+  ctx.quadraticCurveTo(px(0.5), py(0.12), px(1), py(0.55));
+  ctx.lineTo(px(1), py(1)); ctx.lineTo(px(-1), py(1));
+  ctx.closePath(); ctx.fill();
+
+  // Cabin.
+  const cabX = -0.30, cabBase = groundY(cabX) + 0.02, cabW = 0.42, cabH = 0.30;
+  ctx.fillStyle = "#5d3b22";
+  ctx.fillRect(px(cabX - cabW / 2), py(cabBase - cabH), cabW * R, cabH * R);
+  ctx.fillStyle = "#3f2817";
+  ctx.beginPath();
+  ctx.moveTo(px(cabX - cabW / 2 - 0.05), py(cabBase - cabH));
+  ctx.lineTo(px(cabX + cabW / 2 + 0.05), py(cabBase - cabH));
+  ctx.lineTo(px(cabX), py(cabBase - cabH - 0.20));
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = Math.max(2, R * 0.018);
+  ctx.beginPath();
+  ctx.moveTo(px(cabX - cabW / 2 - 0.05), py(cabBase - cabH));
+  ctx.lineTo(px(cabX), py(cabBase - cabH - 0.20));
+  ctx.lineTo(px(cabX + cabW / 2 + 0.05), py(cabBase - cabH));
+  ctx.stroke();
+  ctx.fillStyle = "#ffd977";
+  ctx.fillRect(px(cabX - 0.13), py(cabBase - 0.20), R * 0.085, R * 0.10);
+  ctx.fillRect(px(cabX + 0.05), py(cabBase - 0.20), R * 0.085, R * 0.10);
+  ctx.fillStyle = "#402a18";
+  ctx.fillRect(px(cabX - 0.035), py(cabBase - 0.17), R * 0.07, R * 0.17);
+
+  // Pine trees.
+  tree(0.38, groundY(0.38) + 0.03, 0.62, "#173d2c");
+  tree(0.62, groundY(0.62) + 0.03, 0.46, "#1d4a34");
+  tree(-0.68, groundY(-0.68) + 0.03, 0.50, "#1d4a34");
+  tree(0.10, groundY(0.10) + 0.02, 0.34, "#24573d");
+
+  // Snowman.
+  const smX = 0.18, smBase = groundY(smX) + 0.01;
+  ctx.fillStyle = "#f4f9ff";
+  ctx.beginPath(); ctx.arc(px(smX), py(smBase - 0.075), R * 0.085, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(px(smX), py(smBase - 0.20), R * 0.058, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#22303f";
+  ctx.beginPath(); ctx.arc(px(smX - 0.02), py(smBase - 0.215), R * 0.008, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(px(smX + 0.02), py(smBase - 0.215), R * 0.008, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#e8833a";
+  ctx.beginPath();
+  ctx.moveTo(px(smX), py(smBase - 0.20)); ctx.lineTo(px(smX + 0.075), py(smBase - 0.19));
+  ctx.lineTo(px(smX), py(smBase - 0.185)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#c0392b"; ctx.lineWidth = Math.max(2, R * 0.016);
+  ctx.beginPath(); ctx.moveTo(px(smX - 0.045), py(smBase - 0.155)); ctx.lineTo(px(smX + 0.045), py(smBase - 0.155)); ctx.stroke();
+
+  // Snowfield.
+  const snowGrad = ctx.createLinearGradient(0, py(0.42), 0, py(1));
+  snowGrad.addColorStop(0, "#ffffff"); snowGrad.addColorStop(1, "#cfe2f5");
+  ctx.fillStyle = snowGrad;
+  ctx.beginPath();
+  ctx.moveTo(px(-1), py(1));
+  for (let x = -1; x <= 1.001; x += 0.05) ctx.lineTo(px(x), py(groundY(x)));
+  ctx.lineTo(px(1), py(1));
+  ctx.closePath(); ctx.fill();
+
+  // Flakes: settled ones rest in the pile, airborne ones drift down.
+  for (const f of flakes) {
+    const a = f.settled ? 0.85 : 0.95;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(px(f.x), py(f.y), Math.max(0.8, f.r * R), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // Glass rim + highlight.
+  ctx.strokeStyle = "rgba(190,220,248,.85)"; ctx.lineWidth = Math.max(2, R * 0.012);
+  ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = Math.max(3, R * 0.03);
+  ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(CX, CY, R * 0.88, Math.PI * 1.05, Math.PI * 1.42); ctx.stroke();
+}
+
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  step(dt, now);
+  draw(now);
+  updateHud(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- shake input ----------
+shakeBtn.addEventListener("click", () => shake(1.05, 0));
+canvas.addEventListener("click", () => shake(1.05, 0));
+
+let lastGravity = null;
+function onMotion(e) {
+  let mag = null, dirX = 0;
+  if (e.acceleration && e.acceleration.x !== null) {
+    const a = e.acceleration;
+    mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+    dirX = Math.max(-1, Math.min(1, (a.x || 0) / 20));
+  } else if (e.accelerationIncludingGravity) {
+    const g = e.accelerationIncludingGravity;
+    if (lastGravity) {
+      mag = Math.hypot((g.x || 0) - lastGravity.x, (g.y || 0) - lastGravity.y, (g.z || 0) - lastGravity.z);
+      dirX = Math.max(-1, Math.min(1, ((g.x || 0) - lastGravity.x) / 20));
+    }
+    lastGravity = {x: g.x || 0, y: g.y || 0, z: g.z || 0};
+  }
+  if (mag === null || mag < SHAKE_THRESHOLD) return;
+  const now = performance.now();
+  if (state === "falling") {
+    // Locked out until the snow has died down — say so, gently, at most 1x/sec.
+    if (now - lastTriggerAt > 1000) {
+      lastTriggerAt = now;
+      setStatus("Snow is still falling — wait for it to settle, then shake again.");
+    }
+    return;
+  }
+  if (now - lastTriggerAt < 900) return; // one shake, one storm
+  lastTriggerAt = now;
+  shake(mag / 22, dirX);
+}
+
+async function enableShake() {
+  try {
+    if (typeof DeviceMotionEvent !== "undefined" &&
+        typeof DeviceMotionEvent.requestPermission === "function") {
+      const answer = await DeviceMotionEvent.requestPermission();
+      if (answer !== "granted") throw new Error("denied");
+    }
+    if (typeof DeviceMotionEvent === "undefined") throw new Error("unsupported");
+    if (!motionEnabled) {
+      window.addEventListener("devicemotion", onMotion);
+      motionEnabled = true;
+    }
+    permText.textContent = "Shake is on — give your phone a shake and watch the snow fly. " +
+      "It only works once the snow has settled, just like a real globe.";
+    enableBtn.textContent = "Shake enabled ✓";
+    enableBtn.disabled = true;
+    howBtn.classList.add("hidden"); howText.classList.add("hidden");
+    keepAwake();
+  } catch (err) {
+    permText.textContent = "Motion access isn't available, so phone-shaking is off for now. " +
+      "Tapping the globe or the Shake button still works.";
+    enableBtn.textContent = "Try enabling shake again";
+    howBtn.classList.remove("hidden");
+  }
+}
+enableBtn.addEventListener("click", enableShake);
+howBtn.addEventListener("click", () => howText.classList.toggle("hidden"));
+
+// Android/desktop need no permission prompt; if motion events flow on their
+// own, quietly mark shake as on. iOS waits for the Enable tap above.
+if (typeof DeviceMotionEvent !== "undefined" &&
+    typeof DeviceMotionEvent.requestPermission !== "function") {
+  window.addEventListener("devicemotion", onMotion);
+  motionEnabled = true;
+  permText.textContent = "Shake is on — give your phone a shake and watch the snow fly. " +
+    "It only works once the snow has settled, just like a real globe.";
+  enableBtn.textContent = "Shake enabled ✓";
+  enableBtn.disabled = true;
+}
+</script>
+</body>
+</html>
