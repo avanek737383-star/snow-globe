@@ -211,8 +211,53 @@ class SnowGlobeTests(unittest.TestCase):
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.11.0")
-        self.assertIn("v1.11.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.11.1")
+        self.assertIn("v1.11.1", html)
+
+    def test_shake_card_never_on_desktop(self):
+        # Dec 27, 2026 wave-1 re-capture: the Enable-shake card showed
+        # on desktop + maximized despite v1.11.0, because desktop
+        # Chrome exposes DeviceMotionEvent.requestPermission in
+        # secure contexts (headless Chrome 159 verified). The card
+        # must require touch + iOS/iPadOS UA/platform + permission API.
+        self.assertIn("appleTouchDevice", html)
+        self.assertIn("const needsMotionPermission = isAppleTouch &&", html)
+        self.assertNotIn(
+            "const needsMotionPermission =\n  typeof DeviceMotionEvent", html)
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not available")
+        helper = re.search(
+            r"function appleTouchDevice\(.*?(?=\nconst isAppleTouch)",
+            html, re.S).group(0)
+        cases = [
+            # ua, platform, maxTouchPoints, coarse, expected
+            ("Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/159 Safari/537.36",
+             "Linux x86_64", 0, False, False),          # capture harness
+            ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159 Safari/537.36",
+             "Win32", 0, False, False),                 # desktop Chrome
+            ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159 Safari/537.36",
+             "Win32", 10, True, False),                 # touchscreen laptop
+            ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15",
+             "MacIntel", 0, False, False),              # desktop Safari
+            ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1",
+             "iPhone", 5, True, True),                  # iPhone Safari
+            ("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) Safari/604.1",
+             "iPad", 5, True, True),                    # older iPad UA
+            ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15",
+             "MacIntel", 5, True, True),                # iPadOS desktop UA
+            ("Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/159 Mobile Safari/537.36",
+             "Linux armv8l", 5, True, False),           # Android: no prompt
+        ]
+        import json
+        script = helper + "\nconst cases=" + json.dumps(
+            [[c[0], c[1], c[2], c[3]] for c in cases]) + ";\n" + \
+            "console.log(JSON.stringify(cases.map(c=>appleTouchDevice(...c))));"
+        result = subprocess.run([node, "-e", script],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout),
+                         [c[4] for c in cases])
 
 
 if __name__ == "__main__":

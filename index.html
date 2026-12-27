@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Snow Globe</title><!-- v1.11.0 -->
+<title>Snow Globe</title><!-- v1.11.1 -->
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1626">
@@ -40,8 +40,11 @@
   .card p { margin: 0 0 10px; color: var(--text); line-height: 1.45; }
   /* Andrew (Dec 24, 2026): keep the enable-shake prompt compact and
      centered above the globe so the button is reachable with no scroll.
-     v1.11.0: it only renders where a motion-permission API exists
-     (iPhone/iPad) — never on desktop. */
+     v1.11.1: it only renders on an Apple touch device (iPhone/iPad)
+     that has a motion-permission API — never on desktop. Desktop
+     Chrome exposes DeviceMotionEvent.requestPermission too (verified
+     Dec 27, 2026, headless Chrome 159 secure context), so the API's
+     mere existence is NOT a phone test. */
   #permCard {
     width: min(92vw, 420px); margin: 0 auto; padding: 10px 14px 12px;
     text-align: center; flex: 0 0 auto;
@@ -548,11 +551,28 @@ function onMotion(e) {
 }
 
 // Aero app-ification (Dec 27, 2026): NO shake prompt on desktop.
-// The enable card only shows where the browser has a motion
-// permission API to grant (iPhone/iPad Safari). Android phones flow
-// motion events with no prompt, and a desktop has no sensor to ask
-// about — tapping the globe / Shake button is the desktop shake.
-const needsMotionPermission =
+// v1.11.0 gated the enable card on the motion-permission API merely
+// existing, but desktop Chrome exposes
+// DeviceMotionEvent.requestPermission in secure contexts too
+// (verified Dec 27, 2026: headless Chrome 159 on Dan unhid the card
+// at desktop/maximized sizes), so the card leaked onto desktop.
+// v1.11.1 requires ALL THREE: a touch device, an iOS/iPadOS
+// UA/platform, and the permission API. Android phones flow motion
+// events with no prompt, and a desktop has no sensor to ask about —
+// tapping the globe / Shake button is the desktop shake.
+function appleTouchDevice(ua, platform, maxTouchPoints, coarsePointer) {
+  const touch = maxTouchPoints > 0 || coarsePointer;
+  if (!touch) return false;
+  if (/iPhone|iPad|iPod/.test(ua) || /iPhone|iPad|iPod/.test(platform)) return true;
+  // iPadOS 13+ Safari reports a desktop Mac UA/platform; multi-touch is
+  // the tell (a real Mac reports maxTouchPoints 0).
+  return platform === "MacIntel" && maxTouchPoints > 1;
+}
+const isAppleTouch = appleTouchDevice(
+  navigator.userAgent || "", navigator.platform || "",
+  navigator.maxTouchPoints || 0,
+  window.matchMedia("(pointer: coarse)").matches);
+const needsMotionPermission = isAppleTouch &&
   typeof DeviceMotionEvent !== "undefined" &&
   typeof DeviceMotionEvent.requestPermission === "function";
 const canShakePhone = needsMotionPermission ||
@@ -589,10 +609,12 @@ async function enableShake() {
 enableBtn.addEventListener("click", enableShake);
 howBtn.addEventListener("click", () => howText.classList.toggle("hidden"));
 
-// Android/desktop need no permission prompt; if motion events flow on their
-// own, quietly mark shake as on. iOS waits for the Enable tap above.
-if (typeof DeviceMotionEvent !== "undefined" &&
-    typeof DeviceMotionEvent.requestPermission !== "function") {
+// Anything that is not an Apple touch device waiting on the Enable tap
+// needs no permission prompt: Android flows motion events on its own,
+// and on desktop the listener simply never fires (or fires from a
+// laptop sensor, which is a fine shake too). iOS waits for the tap.
+if (!needsMotionPermission &&
+    typeof DeviceMotionEvent !== "undefined") {
   window.addEventListener("devicemotion", onMotion);
   motionEnabled = true;
 }

@@ -25,8 +25,10 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   explains the iOS Motion & Orientation prompt before it appears
   (CellRadar lesson, Dec 24, 2026); denied/unsupported gets a plain
   How-to-fix note and the tap-the-globe / Shake-button fallback still
-  works. Since v1.11.0 the card only renders where a motion-permission
-  API exists (iPhone/iPad) — no shake prompt on desktop, and it
+  works. Since v1.11.1 the card only renders on an Apple touch device
+  (touch + iOS/iPadOS UA/platform + motion-permission API) — no shake
+  prompt on desktop (desktop Chrome exposes the permission API too,
+  which leaked the card in v1.11.0), and it
   disappears once granted so the globe grows into the space
 - **Natural-globe shaking (v1.4.0, Andrew Dec 24, 2026)**: not every
   flake goes up to the top, and flakes already falling are never boosted
@@ -62,6 +64,15 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   no scrollbar, auto light/dark follows the system scheme
 
 ## Changelog
+- v1.11.1 (2026-12-27): shake-prompt desktop leak fixed. v1.11.0 gated
+  the Enable-shake card on `DeviceMotionEvent.requestPermission` merely
+  existing, but desktop Chrome exposes that API in secure contexts
+  (verified headless Chrome 159), so the wave-1 re-capture still showed
+  the card on desktop/maximized with "shake your phone" wording. The
+  card now requires touch + iOS/iPadOS UA/platform (incl. iPadOS
+  desktop-UA multi-touch) + the permission API; non-Apple devices just
+  listen for motion with no prompt. Unit tests cover desktop
+  Chrome/Safari, touchscreen Windows, iPhone, iPad, iPadOS, Android.
 - v1.11.0 (2026-12-27): Aero app-ification — name header/tagline/footer removed, globe scales to fill the window (stage-sized canvas, ResizeObserver), HUD compact bottom bar, no unnecessary scrollbar, auto light/dark, shake prompt only where a motion-permission API exists (never desktop; Android needs no prompt), honest desktop settled wording. Shake physics/photo/HUD counts unchanged.
 - v1.10.0 (2026-12-25): snow-ified family-photo background for Christmas
   morning. Iterative development with Andrew: plain family photo first,
