@@ -3,64 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Snow Globe</title>
+<title>Snow Globe</title><!-- v1.11.0 -->
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0b1626">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1626">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#dbe9f6">
 <style>
+  :root { color-scheme: light dark; --text:#eef4fb; --muted:#a9bfd6;
+    --card:rgba(255,255,255,.06); --border:rgba(255,255,255,.14);
+    --btn:#7cc4ff; --btn-text:#06233d; --btn2:rgba(255,255,255,.12);
+    --bar:rgba(255,255,255,.12); }
+  @media (prefers-color-scheme: light) {
+    :root { --text:#10263f; --muted:#4a6482; --card:rgba(255,255,255,.65);
+      --border:rgba(16,38,63,.16); --btn:#1d7fd1; --btn-text:#ffffff;
+      --btn2:rgba(16,38,63,.10); --bar:rgba(16,38,63,.14); }
+    body { background: radial-gradient(120% 90% at 50% 0%, #eef6fd 0%, #dbe9f6 55%, #c3d9ee 100%) !important; }
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; height: 100%; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     background: radial-gradient(120% 90% at 50% 0%, #16283f 0%, #0b1626 55%, #060d18 100%);
-    color: #eef4fb; min-height: 100dvh;
-    padding: max(7rem, calc(env(safe-area-inset-top) + 4.75rem)) 16px calc(20px + env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; align-items: center;
+    color: var(--text); height: 100dvh; overflow: hidden;
+    padding: calc(env(safe-area-inset-top) + 12px) 14px calc(12px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: stretch; gap: 10px;
   }
-  h1 { margin: 0; font-size: 1.45rem; letter-spacing: .02em; text-align: center; }
-  .sub { margin: 2px auto 8px; max-width: 38ch; color: #a9bfd6; font-size: .88rem; line-height: 1.3; text-align: center; }
-  #stage { width: min(94vw, 560px); }
-  canvas { width: 100%; display: block; touch-action: manipulation; cursor: pointer; }
+  /* Aero app-ification (Dec 27, 2026): no name header/tagline/footer;
+     the globe stage takes every leftover pixel of the window. */
+  #stage { flex: 1 1 auto; min-height: 0; width: 100%; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; cursor: pointer; }
   .card {
-    width: min(94vw, 560px); margin-top: 12px; padding: 14px 16px;
-    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+    width: 100%; padding: 12px 16px;
+    background: var(--card); border: 1px solid var(--border);
     border-radius: 16px;
   }
-  .card p { margin: 0 0 10px; color: #c9d9ea; line-height: 1.45; }
+  .card p { margin: 0 0 10px; color: var(--text); line-height: 1.45; }
   /* Andrew (Dec 24, 2026): keep the enable-shake prompt compact and
-     centered above the globe so the button is reachable with no scroll. */
+     centered above the globe so the button is reachable with no scroll.
+     v1.11.0: it only renders where a motion-permission API exists
+     (iPhone/iPad) — never on desktop. */
   #permCard {
-    width: min(92vw, 420px); margin: 0 auto 10px; padding: 10px 14px 12px;
-    text-align: center;
+    width: min(92vw, 420px); margin: 0 auto; padding: 10px 14px 12px;
+    text-align: center; flex: 0 0 auto;
   }
   #permCard p {
     margin: 0 auto 8px; max-width: 36ch;
     font-size: .9rem; line-height: 1.35; text-align: center;
   }
   #permCard .row { justify-content: center; }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   button {
     appearance: none; border: 0; border-radius: 999px; padding: 12px 20px;
     font-size: 1rem; font-weight: 650; cursor: pointer;
-    background: #7cc4ff; color: #06233d;
+    background: var(--btn); color: var(--btn-text);
   }
-  button.secondary { background: rgba(255,255,255,.12); color: #eef4fb; }
+  button.secondary { background: var(--btn2); color: var(--text); }
   button:disabled { opacity: .45; cursor: not-allowed; }
+  #hud { flex: 0 0 auto; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  #hudMain { flex: 1 1 260px; min-width: 0; }
   #status { font-weight: 650; margin: 0 0 8px; }
-  .bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar { height: 10px; border-radius: 999px; background: var(--bar); overflow: hidden; }
   #fill { height: 100%; width: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, #bfe3ff, #ffffff); transition: width .25s linear; }
-  .meta { display: flex; justify-content: space-between; color: #a9bfd6;
+    background: linear-gradient(90deg, #7cc4ff, #ffffff); transition: width .25s linear; }
+  .meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted);
     font-size: .88rem; margin-top: 8px; }
-  footer { color: #71879e; font-size: .82rem; margin-top: 14px; text-align: center; }
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
-  <h1>🔮 Snow Globe</h1>
-  <p class="sub">Shake as much as you want — every shake bursts out more snow.</p>
-
-  <section class="card" id="permCard">
+  <section class="card hidden" id="permCard">
     <p id="permText">Allow motion access so shaking your phone shakes the globe.
     Safari will ask for Motion &amp; Orientation permission — that prompt is expected.</p>
     <div class="row">
@@ -75,16 +86,15 @@
   <div id="stage"><canvas id="globe" aria-label="Virtual snow globe with the Van Ek family photo inside. Tap or shake repeatedly to stir up more snow."></canvas></div>
 
 
-  <section class="card" aria-live="polite">
-    <p id="status">All settled — shake your phone!</p>
-    <div class="bar"><div id="fill"></div></div>
-    <div class="meta"><span id="settledLabel">100% settled</span><span id="stormLabel">Storm: calm</span><span id="flakeCount">Snowflakes: 0</span><span id="shakeCount">Shakes: 0</span></div>
-    <div class="row" style="margin-top:12px">
-      <button id="shakeBtn" type="button">Shake the globe</button>
+  <section class="card" id="hud" aria-live="polite">
+    <div id="hudMain">
+      <p id="status">All settled!</p>
+      <div class="bar"><div id="fill"></div></div>
+      <div class="meta"><span id="settledLabel">100% settled</span><span id="stormLabel">Storm: calm</span><span id="flakeCount">Snowflakes: 0</span><span id="shakeCount">Shakes: 0</span></div>
     </div>
+    <button id="shakeBtn" type="button">Shake the globe</button>
   </section>
 
-  <footer>Snow Globe v1.10.0 · always-on on the NUC · no ads, no accounts</footer>
 
 <script>
 "use strict";
@@ -247,15 +257,18 @@ function spawnFlakes(n, strength) {
 }
 
 function resize() {
-  const stageW = document.getElementById("stage").clientWidth;
+  const stage = document.getElementById("stage");
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  W = stageW; H = Math.round(stageW * 1.18);
+  W = stage.clientWidth; H = stage.clientHeight;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  canvas.style.height = H + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  CX = W / 2; CY = H * 0.44; R = Math.min(W * 0.46, H * 0.40);
+  // Globe + wooden base span 2.22R tall (glass top to base bottom);
+  // size R so the whole thing fills the stage height, centered.
+  R = Math.min(W * 0.48, H / 2.3);
+  CX = W / 2; CY = H / 2 - R * 0.11;
 }
 window.addEventListener("resize", resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(document.getElementById("stage"));
 resize();
 
 // Andrew (Dec 24, 2026): as snowflakes settle, subtract them from the
@@ -356,7 +369,7 @@ function finishSettling() {
   for (const f of flakes) { f.settled = true; f.fade = 0; f.vx = 0; f.vy = 0; f.y = Math.min(f.y, groundY(f.x) - f.layer); }
   state = "settled";
   stormEnergy = 0;
-  setStatus("All settled — shake your phone again!");
+  setStatus(canShakePhone ? "All settled — shake your phone again!" : "All settled — shake it again!");
   if (navigator.vibrate) navigator.vibrate(20);
   updateHud(performance.now() + 1000);
 }
@@ -534,6 +547,23 @@ function onMotion(e) {
   shake(mag / 16);
 }
 
+// Aero app-ification (Dec 27, 2026): NO shake prompt on desktop.
+// The enable card only shows where the browser has a motion
+// permission API to grant (iPhone/iPad Safari). Android phones flow
+// motion events with no prompt, and a desktop has no sensor to ask
+// about — tapping the globe / Shake button is the desktop shake.
+const needsMotionPermission =
+  typeof DeviceMotionEvent !== "undefined" &&
+  typeof DeviceMotionEvent.requestPermission === "function";
+const canShakePhone = needsMotionPermission ||
+  (typeof DeviceMotionEvent !== "undefined" &&
+   window.matchMedia("(pointer: coarse)").matches);
+const settledText = canShakePhone
+  ? "All settled — shake your phone!"
+  : "All settled — tap the globe or hit Shake!";
+setStatus(settledText);
+if (needsMotionPermission) permCard.classList.remove("hidden");
+
 async function enableShake() {
   try {
     if (typeof DeviceMotionEvent !== "undefined" &&
@@ -546,10 +576,9 @@ async function enableShake() {
       window.addEventListener("devicemotion", onMotion);
       motionEnabled = true;
     }
-    permText.textContent = "Shake is on — shake your phone and watch the snow fly.";
-    enableBtn.textContent = "Shake enabled ✓";
-    enableBtn.disabled = true;
+    permCard.classList.add("hidden");
     howBtn.classList.add("hidden"); howText.classList.add("hidden");
+    resize();
     keepAwake();
   } catch (err) {
     permText.textContent = "Motion access isn't available — tapping the globe or Shake still works.";
@@ -566,9 +595,6 @@ if (typeof DeviceMotionEvent !== "undefined" &&
     typeof DeviceMotionEvent.requestPermission !== "function") {
   window.addEventListener("devicemotion", onMotion);
   motionEnabled = true;
-  permText.textContent = "Shake is on — shake your phone and watch the snow fly.";
-  enableBtn.textContent = "Shake enabled ✓";
-  enableBtn.disabled = true;
 }
 </script>
 </body>

@@ -21,10 +21,13 @@ down; Andrew changed his mind the same evening (see v1.1.0).
   read as the picture being in there twice, duplicate heads/edges at
   the top and sides; the highlight read as a stray curved line).
   Photo is metadata-stripped
-- **Shake permission up front**: an "Enable shake" card explains the iOS
-  Motion & Orientation prompt before it appears (CellRadar lesson,
-  Dec 24, 2026); denied/unsupported gets a plain How-to-fix note and the
-  tap-the-globe / Shake-button fallback still works
+- **Shake permission up front (phone only)**: an "Enable shake" card
+  explains the iOS Motion & Orientation prompt before it appears
+  (CellRadar lesson, Dec 24, 2026); denied/unsupported gets a plain
+  How-to-fix note and the tap-the-globe / Shake-button fallback still
+  works. Since v1.11.0 the card only renders where a motion-permission
+  API exists (iPhone/iPad) — no shake prompt on desktop, and it
+  disappears once granted so the globe grows into the space
 - **Natural-globe shaking (v1.4.0, Andrew Dec 24, 2026)**: not every
   flake goes up to the top, and flakes already falling are never boosted
   upward again — that looked unnatural. Each shake gently lifts a fresh
@@ -53,10 +56,13 @@ down; Andrew changed his mind the same evening (see v1.1.0).
 - Vibrate tick on shake and on settling, screen wake lock while snow falls,
   reduced-motion gets a gentler flake count, PWA manifest + favicon
 - Always-available OpenRC service (supervise-daemon), no start/stop controls;
-  Service Launcher card (Fun) + MyApps Mac launcher, top padding clears the
-  Awake/X overlay
+  Service Launcher card (Fun) + MyApps Mac launcher. No in-app name
+  header/tagline/footer (the window already names it); the globe scales
+  to fill the window maximized or phone, HUD is a compact bottom bar,
+  no scrollbar, auto light/dark follows the system scheme
 
 ## Changelog
+- v1.11.0 (2026-12-27): Aero app-ification — name header/tagline/footer removed, globe scales to fill the window (stage-sized canvas, ResizeObserver), HUD compact bottom bar, no unnecessary scrollbar, auto light/dark, shake prompt only where a motion-permission API exists (never desktop; Android needs no prompt), honest desktop settled wording. Shake physics/photo/HUD counts unchanged.
 - v1.10.0 (2026-12-25): snow-ified family-photo background for Christmas
   morning. Iterative development with Andrew: plain family photo first,
   then string lights across the top, a warm golden candlelight glow, and

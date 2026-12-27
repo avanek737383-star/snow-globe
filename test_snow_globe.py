@@ -23,7 +23,6 @@ class SnowGlobeTests(unittest.TestCase):
         for s in ["stormEnergy", "MAX_STORM_ENERGY", "launchBudget",
                   "whiteout", "stormName",
                   "SHAKE_DEBOUNCE_MS", "% settled",
-                  "every shake bursts out more snow",
                   "anti-cling", "shake(mag / 16)"]:
             self.assertIn(s, html)
         for banned in ["wait for it to settle", "shakeBtn.disabled",
@@ -149,10 +148,10 @@ class SnowGlobeTests(unittest.TestCase):
         # like fireworks instead of going straight up, then fall naturally
         # at an edge of the globe.
         for s in ["burstVelocity", "random direction", "Fireworks dispersal",
-                  "Hit an edge: outward motion dies",
-                  "max(7rem, calc(env(safe-area-inset-top) + 4.75rem))"]:
+                  "Hit an edge: outward motion dies"]:
             self.assertIn(s, html)
         self.assertNotIn("padding: 92px", html)
+        self.assertNotIn("7rem", html)  # header-clearance padding gone in v1.11.0
         self.assertNotIn("f.vx = (Math.random() - 0.5) * 0.10", html)
 
     def test_top_snow_never_caps_at_halfway(self):
@@ -189,11 +188,31 @@ class SnowGlobeTests(unittest.TestCase):
             # Old fan at widest angle kept only cos(1.25)=32% upward:
             self.assertGreater(0.55 - rise_for(v * math.cos(1.25), term), 0.0)
 
+    def test_appified_no_header_globe_fills_window(self):
+        # Aero app-ification (Dec 27, 2026): no name header/tagline/
+        # footer, globe scales to the window, no scrollbar, auto
+        # light/dark, and NO shake prompt on desktop — the enable
+        # card only renders where a motion-permission API exists.
+        for gone in ["<h1", 'class="sub"', "<footer",
+                     "width: min(94vw, 560px)", "stageW * 1.18"]:
+            self.assertNotIn(gone, html)
+        self.assertIn("prefers-color-scheme: light", html)
+        self.assertIn("color-scheme: light dark", html)
+        self.assertIn("overflow: hidden", html)
+        self.assertIn("height: 100dvh", html)
+        self.assertIn("R = Math.min(W * 0.48, H / 2.3)", html)
+        self.assertIn("ResizeObserver", html)
+        self.assertIn('class="card hidden" id="permCard"', html)
+        self.assertIn("needsMotionPermission", html)
+        self.assertIn('if (needsMotionPermission) permCard.classList.remove("hidden")', html)
+        self.assertIn("NO shake prompt on desktop", html)
+        self.assertIn("tap the globe or hit Shake", html)
+
     def test_server_and_version(self):
         self.assertIn("8139", server)
         self.assertIn("/healthz", server)
-        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.10.0")
-        self.assertIn("v1.10.0", html)
+        self.assertEqual(open(os.path.join(BASE, "VERSION")).read().strip(), "1.11.0")
+        self.assertIn("v1.11.0", html)
 
 
 if __name__ == "__main__":
